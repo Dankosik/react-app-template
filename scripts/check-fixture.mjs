@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { projects, typecheck } from './typecheck.mjs';
 
 const name = process.argv[2];
 if (!name || !/^[a-z][a-z0-9-]*$/.test(name)) {
@@ -41,15 +42,15 @@ for (const path of [
   'tests/platform',
   'tests/browser/delivery.spec.ts',
   'deploy/Caddyfile',
-  'tsconfig.json',
+  ...projects,
   'playwright.config.ts',
   'vite.config.ts',
 ]) {
   cpSync(path, `${cwd}/${path}`, { recursive: true, force: false, errorOnExist: true });
 }
 
+typecheck(cwd);
 for (const [command, ...args] of [
-  ['tsc', '--noEmit'],
   ['vitest', 'run'],
   ['vite', 'build'],
 ]) {
@@ -59,7 +60,7 @@ for (const [command, ...args] of [
 // Keep A and its module inventory intact. B changes the deferred screen and document only.
 if (name === 'dispatch') {
   const next = `${cwd}/.checks/release-b`;
-  for (const path of ['src', 'index.html', 'tsconfig.json', 'vite.config.ts']) {
+  for (const path of ['src', 'index.html', ...projects, 'vite.config.ts']) {
     cpSync(`${cwd}/${path}`, `${next}/${path}`, { recursive: true });
   }
   for (const [file, before, after] of [
@@ -71,5 +72,6 @@ if (name === 'dispatch') {
     if (text.split(before).length !== 2) throw new Error(`Expected one release marker in ${file}`);
     writeFileSync(path, text.replace(before, after));
   }
+  typecheck(next);
   execFileSync(resolve('node_modules/.bin/vite'), ['build'], { cwd: next, stdio: 'inherit' });
 }

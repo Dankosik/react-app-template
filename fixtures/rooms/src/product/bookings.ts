@@ -126,6 +126,7 @@ async function submit(
           if (!result.success) return;
           const { code } = result.data;
           if (status === (code === 'session' ? 401 : 409)) return new Refusal(code);
+          return undefined;
         },
       },
     );

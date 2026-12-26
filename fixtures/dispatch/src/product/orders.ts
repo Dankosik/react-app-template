@@ -53,6 +53,7 @@ export function problem(status: number, body: unknown) {
   for (const [httpStatus, code] of Object.entries(problems)) {
     if (Number(httpStatus) === status && parsed.data.code === code) return new OrderProblem(code);
   }
+  return undefined;
 }
 
 export function orderFailure(error: unknown) {

@@ -301,6 +301,7 @@ export async function withDispatch(run: (service: Dispatch) => Promise<void>, st
         () => {
           if (sessions.get(key) !== principal) return 401;
           if (revoked.has(`${workspace}/${number}`)) return 403;
+          return undefined;
         },
         reply?.beforeAccept,
       );
@@ -387,6 +388,7 @@ export async function withDispatch(run: (service: Dispatch) => Promise<void>, st
     if (!canAccess(principal, workspace)) return 4403;
     if (revoked.has(`${workspace}/${number}`)) return 4403;
     if (!orders.some(order => order.workspace === workspace && order.number === number)) return 4403;
+    return undefined;
   });
   try {
     await run({

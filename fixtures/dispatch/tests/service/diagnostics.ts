@@ -26,7 +26,7 @@ export function diagnosticSink() {
       response.on('close', () => controls.pending--);
       return;
     }
-    response.writeHead(controls.mode === 'reject' ? 503 : 204).end();
+    return response.writeHead(controls.mode === 'reject' ? 503 : 204).end();
   }
   return { controls, receive };
 }
