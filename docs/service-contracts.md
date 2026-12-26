@@ -10,30 +10,43 @@ Use the service's published contract. For OpenAPI, generate TypeScript declarati
 
 Budget the whole operation, including body reads. Propagate cancellation. Check transport status before treating a body as successful. Use a documented problem code with the HTTP status for recovery. Keep private details and credentials out of user messages and diagnostics.
 
-## Exercise a public HTTP read
+## Exercise a protected read
 
-[Dispatch](../fixtures/dispatch/) is an independent work-order example. Its [service contract](../fixtures/dispatch/tests/service/openapi.yaml) describes the collection, detail and HTTP problems. All data is synthetic and public. The service has no sessions or writes.
+[Dispatch](../fixtures/dispatch/) is an independent work-order example. Its disposable service owns the [OpenAPI contract](../fixtures/dispatch/tests/service/openapi.yaml). Alex can read North and South. Blair can read South only. Each workspace has its own order 42. The public landing page makes no requests to the service.
 
 After [installing the local tools](development/contributing.md), run these from the repository root.
 
 ```sh
+pnpm check:dispatch
 pnpm check:fixture dispatch
 pnpm exec playwright test -c .fixtures/dispatch
 ```
 
-The [browser tests](../fixtures/dispatch/tests/browser/dispatch.spec.ts) open `/workspaces/north/orders/42`, reload and switch to South. The same order number identifies different work. The [product](../fixtures/dispatch/src/product/router.tsx) validates the link, keys its query by workspace and number and checks both against the response. It uses the bounded JSON reader with a ten-second deadline. A failed read offers an explicit retry. The reader discards HTTP error bodies, so a client needing problem codes should use its own transport.
+The [browser journeys](../fixtures/dispatch/tests/browser/) open `/workspaces/north/orders/42` signed out, sign in, reload and change workspace and account. Use Playwright's `--debug` option on a single test to step through the running product. Each [withDispatch](../fixtures/dispatch/tests/service/dispatch.ts) scenario opens a fresh loopback port, handles `/api` and `/auth` and forwards static reads to Caddy. Both use `service.origin`. The listener closes on success and failure. Keep the synthetic login, accounts, service and fault controls out of your deployed application.
 
-Playwright runs Caddy against `.fixtures/dispatch/dist/`. For each scenario, [withDispatch](../fixtures/dispatch/tests/service/dispatch.ts) opens a fresh loopback port, handles `/api` and `/api/*` and forwards static reads to Caddy. Navigate to `service.origin` for both. The helper closes the listener and connections when the scenario returns or throws. Each run starts with an empty `service.requests` log and no faults.
+### Adopt the typed reader
 
-Use `service.nextReply({ fault: 'invalid' })` for a malformed order with HTTP 200 or `{ fault: 'problem' }` for HTTP 503. Pass a `waitFor` promise to hold a body after its first bytes. Resolve it to continue. Only the next matching read changes. These controls live in the test process. Proofroom and Minimal run independently. To remove Dispatch, follow the [fixture removal steps](building-an-app.md).
+1. Point the generation script at the service schema and the adopter's output path. Run `pnpm generate:dispatch` and commit [the generated declarations](../fixtures/dispatch/src/product/dispatch.d.ts) with the schema change. CI runs the generator's read-only drift check through `check:fixtures`. To try a breaking change in a disposable copy, add a required string property to `Order`. Expect drift before generation and decoder type errors after generation. Update the service responses, product decoder and tests, then regenerate again and check for a clean diff.
+2. Bind `createClient<paths>` as in [orders.ts](../fixtures/dispatch/src/product/orders.ts). Pass the method, typed path parameters, headers and Fetch options directly. [readApi](../src/platform/read-api.ts) accepts a request using the combined signal, a runtime decoder and a deadline. Its JSON contract accepts HTTP 200 and `application/json`. Dispatch also verifies the requested workspace and number. Its problem decoder requires the documented HTTP status, matching body status, code and title shape. Unknown replies, transport failure, cancellation and timeout stay distinct. Show product copy only.
+3. Use the [public status test](../fixtures/dispatch/tests/orders.test.ts) to start without a session. For simple static reads, keep [readJson](../src/platform/read-json.ts). The typed client, code generator and test service can all be [removed](building-an-app.md#try-the-replacement-before-adopting-it).
 
 ## Sessions and visibility
 
 The server owns identity and checks resource permissions on every protected operation. A browser session integration can use an opaque, host-only, Secure, HttpOnly cookie. The service must also enforce its origin and CSRF policy. Keep access and refresh tokens out of JavaScript storage.
 
-For Nilshift the browser authentication handler can own sign-in, session lookup and sign-out. Verify the actual mount paths and response shapes in the adopting service. Browser sessions and bearer-only operations have different contracts. Choose the correct endpoint for the browser.
+Dispatch uses the Nilshift browser lifecycle as an example. Adapt [session.ts](../fixtures/dispatch/src/product/session.ts) to the real mount paths, account shape and CSRF requirements. A redirect-based login starts a document navigation and can lose in-memory work. Warn before leaving. Dispatch instead selects a synthetic account with `POST /auth/login` in place. It stays on the validated route and ignores arbitrary return targets. `GET /auth/session` confirms the principal or a documented signed-out response. An unavailable lookup offers retry. Only a 204 confirms `POST /auth/logout`. An unconfirmed change triggers another lookup.
 
-On session expiry, stop displaying protected results and offer reauthentication. Preserve only drafts allowed by product policy and restore them only to the same authorized identity. A denial of permission is a separate outcome. On account or workspace changes, isolate cache entries and late responses. A route check improves navigation while the service remains responsible for authorization.
+[requestSession](../src/platform/browser-session.ts) uses same-origin Fetch with a deadline and refuses redirects. The fixture uses Chromium's loopback origin with a Secure, HttpOnly, SameSite=Strict host cookie. Unsafe requests require the exact Origin, a custom CSRF header and same-origin fetch metadata when present. The service allows no cross-origin access. It resolves membership from the cookie on every protected read. The expected-principal header guards against an intervening cookie switch. It grants no permissions.
+
+### Own the active visit
+
+[The loader and screen](../fixtures/dispatch/src/product/reads.ts) share query options. The collection key includes principal and workspace. Detail adds the order number. Add filters and any other data dependencies to these keys as the product changes. The router retains no order snapshot. The session observer stays mounted across workspace changes while the editor is keyed by workspace and order. The screen keeps confirmed data through a temporary refresh failure and offers retry. A fresh visit, including Back, retires old reads and looks up the session again.
+
+[Tab events](../src/platform/session-events.ts) signal that authority may have changed. Recheck on resumption, history restoration and account changes. Only the service can grant access. Concurrent expiry reports lead to one sign-in screen. A draft note survives expiry only in the same editing session and becomes visible after the same account has regained access to the order. Sign-out, denial, account change, leaving the order and reload discard it. A denial offers a workspace change or an access check. Dispatch has no order writes or persistent drafts.
+
+### Reproduce failures
+
+The test process records methods and paths in `service.requests` and the receiver's principal and status in `service.decisions`. Queue `service.nextReply({ path, fault: 'problem' })` for HTTP 503 or use `invalid` for a malformed success. Supply `beforeRead` to hold authorization or `waitFor` to hold an already selected response after its first bytes. Resolve the promise to continue. Call `service.expire()` to invalidate sessions, `service.revoke('north', '42')` to deny one resource or `service.rename('north', '42', title)` to change the next snapshot. These are local simulations. No hosted provider or production permissions are exercised.
 
 ## When a save is uncertain
 

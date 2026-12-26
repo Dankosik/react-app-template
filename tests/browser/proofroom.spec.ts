@@ -1,9 +1,24 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { expectStaticBuild } from '../platform/static-build';
+
+test('the print review build omits API and session code', expectStaticBuild);
 
 test('reviewing a print updates the filter, persists on reload and exports the decision', async ({
   page,
+  baseURL,
 }) => {
+  const unexpected: string[] = [];
+  page.on('request', request => {
+    const { origin, pathname } = new URL(request.url());
+    if (
+      origin !== baseURL ||
+      request.method() !== 'GET' ||
+      !(pathname === '/' || pathname.startsWith('/assets/'))
+    ) {
+      unexpected.push(pathname);
+    }
+  });
   await page.goto('/');
   await page.getByRole('button', { name: /^Pending/ }).click();
   await expect(page).toHaveURL(/status=pending/);
@@ -40,6 +55,10 @@ test('reviewing a print updates the filter, persists on reload and exports the d
     status: 'approved',
     note: 'Ready for print',
   });
+  expect(unexpected).toEqual([]);
+  expect(await page.context().cookies()).toHaveLength(0);
+  expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['proofroom:reviews:v1:01']);
 });
 
 test('bad URL values, empty search and history have a way back', async ({ page }) => {

@@ -1,0 +1,84 @@
+import createClient from 'openapi-fetch';
+import { z } from 'zod';
+import { ApiReadError, readApi } from '../platform/read-api';
+import type { components, operations, paths } from './dispatch';
+
+const client = createClient<paths>({
+  headers: { Accept: 'application/json, application/problem+json' },
+  cache: 'no-store',
+  redirect: 'error',
+});
+
+export type Order = components['schemas']['Order'];
+type Options = { signal: AbortSignal; principal: components['schemas']['Principal']; baseUrl?: string };
+
+function order(workspace: string, number?: string) {
+  return z.object({
+    workspace: z.literal(workspace),
+    number: number === undefined ? z.string().regex(/^[1-9][0-9]*$/) : z.literal(number),
+    title: z.string().min(1),
+    location: z.string().min(1),
+  });
+}
+
+type Responses = operations['getOrder']['responses'] | operations['listOrders']['responses'];
+const problems = {
+  401: 'unauthenticated',
+  403: 'forbidden',
+  404: 'not_found',
+  503: 'service_unavailable',
+} as const satisfies {
+  [Status in Exclude<keyof Responses, 200>]: Responses[Status]['content']['application/problem+json']['code'];
+};
+const problemBody = z.object({ status: z.number(), code: z.string(), title: z.string() });
+
+class OrderProblem extends Error {
+  constructor(readonly code: (typeof problems)[keyof typeof problems]) {
+    super(code);
+  }
+}
+
+function problem(status: number, body: unknown) {
+  const parsed = problemBody.safeParse(body);
+  if (!parsed.success || parsed.data.status !== status) return;
+  for (const [httpStatus, code] of Object.entries(problems)) {
+    if (Number(httpStatus) === status && parsed.data.code === code) return new OrderProblem(code);
+  }
+}
+
+export function orderFailure(error: unknown) {
+  if (error instanceof OrderProblem) return error.code;
+  return error instanceof ApiReadError ? error.kind : 'unexpected';
+}
+
+export function readOrder(
+  path: operations['getOrder']['parameters']['path'],
+  { signal, principal, baseUrl = '' }: Options,
+) {
+  return readApi(
+    signal =>
+      client.GET('/api/workspaces/{workspace}/orders/{number}', {
+        baseUrl,
+        signal,
+        params: { path, header: { 'X-Principal': principal } },
+      }),
+    order(path.workspace, path.number).parse,
+    { signal, timeoutMs: 10000, problem },
+  );
+}
+
+export function listOrders(
+  path: operations['listOrders']['parameters']['path'],
+  { signal, principal, baseUrl = '' }: Options,
+) {
+  return readApi(
+    signal =>
+      client.GET('/api/workspaces/{workspace}/orders', {
+        baseUrl,
+        signal,
+        params: { path, header: { 'X-Principal': principal } },
+      }),
+    order(path.workspace).array().parse,
+    { signal, timeoutMs: 10000, problem },
+  );
+}

@@ -16,8 +16,10 @@
     "check": "biome check --error-on-warnings && pnpm typecheck && pnpm test && pnpm build",
     "test:browser": "playwright test",
     "test:container": "docker build -f deploy/Dockerfile -t react-app-template:check . && CONTAINER_TEST=1 playwright test",
+    "generate:dispatch": "openapi-typescript fixtures/dispatch/tests/service/openapi.yaml -o fixtures/dispatch/src/product/dispatch.d.ts",
+    "check:dispatch": "pnpm generate:dispatch --check",
     "check:fixture": "node scripts/check-fixture.mjs",
-    "check:fixtures": "pnpm check:fixture minimal && pnpm check:fixture dispatch",
+    "check:fixtures": "pnpm check:dispatch && pnpm check:fixture minimal && pnpm check:fixture dispatch",
     "test:fixtures": "playwright test -c .fixtures/minimal && playwright test -c .fixtures/dispatch"
   },
   "dependencies": {
@@ -26,6 +28,7 @@
     "@tanstack/react-query": "5.108.9",
     "@tanstack/react-router": "1.172.1",
     "lucide-react": "1.96.0",
+    "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
@@ -39,6 +42,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
+    "openapi-typescript": "7.13.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vite": "8.4.6",

@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { expectStaticBuild } from '../platform/static-build';
+
+test('the counter build omits API and session code', expectStaticBuild);
 
 test('the entire counter build is free of sample assets, styles and review code', () => {
   const dist = join(import.meta.dirname, '../../dist');

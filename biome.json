@@ -3,7 +3,11 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": { "includes": ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,css,json,jsonc,astro}"] },
   "html": { "experimentalFullSupportEnabled": true },
-  "formatter": { "indentStyle": "space", "lineWidth": 110 },
+  "formatter": {
+    "includes": ["**", "!fixtures/dispatch/src/product/dispatch.d.ts"],
+    "indentStyle": "space",
+    "lineWidth": 110
+  },
   "javascript": { "formatter": { "quoteStyle": "single", "arrowParentheses": "asNeeded" } },
   "css": { "parser": { "tailwindDirectives": true } }
 }
