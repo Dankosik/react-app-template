@@ -2,6 +2,8 @@
 
 ## Work independently
 
+For dependency changes, follow the [installation policy](install-policy.md) for permissions, urgent patches and the generator's known peer mismatch.
+
 Keep main read-only during development. For a repository with an upstream, fetch main before creating a task branch and check drift again before final validation. Give concurrent writers separate worktrees. Stage only owned changes. Keep publishing and merging separate from implementation.
 
 Use the tool versions in `.tool-versions` and the package manager pinned in the manifest. With mise, install the tools and make them available on PATH. The verification job uses the following sequence from the repository root.
