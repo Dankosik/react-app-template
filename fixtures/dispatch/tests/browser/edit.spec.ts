@@ -250,6 +250,7 @@ test('a late v2 confirmation cannot replace v3 when its refresh fails', async ({
   await expect(page.getByRole('alert')).toContainText('Couldn’t refresh the work order.');
   await expect(heading).toHaveText('Replace lamps');
 
+  await expect(button(page, 'Try again')).toBeEnabled();
   const retry = page.waitForResponse(service.origin + path);
   await button(page, 'Try again').press('Enter');
   expect((await retry).request().method()).toBe('GET');
@@ -312,6 +313,7 @@ test('a failed refresh after confirmation retries only the read', async ({ page,
   await expect(page.getByText('Order saved.')).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Couldn’t refresh');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saved order');
+  await expect(button(page, 'Try again')).toBeEnabled();
   await button(page, 'Try again').press('Enter');
   await expect(button(page, 'Refresh')).toBeEnabled();
   expect(writes(service)).toHaveLength(1);
