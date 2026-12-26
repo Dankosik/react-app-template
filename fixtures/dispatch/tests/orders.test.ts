@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import createClient from 'openapi-fetch';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { z } from 'zod';
-import { readApi } from '../src/platform/read-api';
+import { requestApi } from '../src/platform/request-api';
 import type { paths } from '../src/product/dispatch';
 import { listOrders, orderFailure, readOrder } from '../src/product/orders';
 import { withDispatch } from './service/dispatch';
@@ -14,7 +14,7 @@ const status = z.object({ status: z.literal('ok') });
 test('a public typed request needs no session or workspace', () =>
   withDispatch(async ({ origin, requests }) => {
     const client = createClient<paths>({ baseUrl: origin, credentials: 'omit' });
-    const result = await readApi(signal => client.GET('/api/status', { signal }), status.parse, {
+    const result = await requestApi(signal => client.GET('/api/status', { signal }), status.parse, {
       signal,
       timeoutMs: 2000,
     });
@@ -148,7 +148,11 @@ test('a dropped connection is a transport failure', async () => {
   });
 });
 
-test.each(['cancelled', 'timeout'] as const)('%s during response consumption', async kind => {
+test.each([
+  ['cancelled', true],
+  ['timeout', true],
+  ['timeout', false],
+] as const)('%s during response consumption (caller signal: %s)', async (kind, withSignal) => {
   const client = createClient<paths>({ baseUrl });
   const controller = new AbortController();
   const started = once(server, 'startedBody');
@@ -157,8 +161,8 @@ test.each(['cancelled', 'timeout'] as const)('%s during response consumption', a
     response.write('{"status":');
     server.emit('startedBody');
   });
-  const pending = readApi(signal => client.GET('/api/status', { signal }), status.parse, {
-    signal: controller.signal,
+  const pending = requestApi(signal => client.GET('/api/status', { signal }), status.parse, {
+    ...(withSignal ? { signal: controller.signal } : {}),
     timeoutMs: kind === 'timeout' ? 200 : 2000,
   });
   await started;

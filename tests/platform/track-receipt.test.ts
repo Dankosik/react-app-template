@@ -12,9 +12,9 @@ test('a resumed watch respects the previous poll and stops before an out-of-budg
   const watch = trackReceipt(
     async () => {
       reads.push(Date.now() - start);
-      return { retryAt: Date.now() + 2000 };
+      return { retryAtMs: Date.now() + 2000 };
     },
-    { signal: new AbortController().signal, notBefore: start + 500, timeoutMs: 4500, maxReads: 10 },
+    { signal: new AbortController().signal, notBeforeMs: start + 500, timeoutMs: 4500, maxReads: 10 },
   );
   await vi.advanceTimersByTimeAsync(10000);
   await expect(watch).resolves.toBe('paused');
@@ -29,7 +29,7 @@ test('cancellation interrupts the wait and discards a late terminal reply', asyn
     reads++;
     return { terminal: true } as const;
   }
-  const waiting = trackReceipt(read, { ...options, notBefore: Date.now() + 1000 });
+  const waiting = trackReceipt(read, { ...options, notBeforeMs: Date.now() + 1000 });
   const pending = trackReceipt(read, options);
   controller.abort();
   await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });

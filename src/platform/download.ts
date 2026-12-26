@@ -40,14 +40,15 @@ export async function download(url: string | URL, options: DownloadOptions): Pro
     }
 
     const file = await response.arrayBuffer();
-    signal.throwIfAborted();
-    if (file.byteLength !== length || !options.accept(new Uint8Array(file))) return 'failed';
+    if (signal.aborted || file.byteLength !== length || !options.accept(new Uint8Array(file)))
+      return 'failed';
     const link = document.createElement('a');
     link.download = options.filename(response.headers);
     link.href = URL.createObjectURL(new Blob([file], { type: options.mediaType }));
     try {
       link.click();
     } finally {
+      // Give the browser time to start reading the blob after click() returns.
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     }
     return 'offered';

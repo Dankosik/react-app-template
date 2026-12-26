@@ -30,7 +30,7 @@ test('every emitted chunk belongs to the booking product', () => {
       .map(id => id.split('/src/product/')[1])
       .sort(),
   ).toEqual(['bookings.ts', 'contract.ts', 'router.tsx', 'schedule.tsx', 'theme.css']);
-  for (const name of ['intent.ts', 'browser-session.ts', 'read-api.ts', 'session-events.ts']) {
+  for (const name of ['intent.ts', 'browser-session.ts', 'request-api.ts', 'session-events.ts']) {
     expect(modules.some(id => id.endsWith(`/platform/${name}`))).toBe(true);
   }
   expect(

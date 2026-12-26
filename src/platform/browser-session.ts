@@ -7,7 +7,7 @@ type SessionRequest = {
 
 // Keep cookie-backed requests on this origin. Redirects (including an HTML
 // sign-in page) and unrecognized replies never confirm a session transition.
-export async function requestSession<T>(
+export async function requestWithSession<T>(
   url: string | URL,
   options: SessionRequest,
   decode: (status: number, body: unknown) => T,

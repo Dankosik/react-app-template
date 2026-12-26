@@ -4,7 +4,7 @@ type Subscription = {
   maxReconnects: number;
   onOpen: () => void;
   onMessage: (data: string) => void;
-  onError: (retrying: boolean, wasOpen: boolean) => void;
+  onError: (status: { retrying: boolean; wasOpen: boolean }) => void;
 };
 
 // EventSource owns parsing and retry pacing. Bound both the number of retries
@@ -23,7 +23,7 @@ export function subscribe(url: string, options: Subscription) {
   }
   function timeout() {
     close();
-    options.onError(false, false);
+    options.onError({ retrying: false, wasOpen: false });
   }
   function receive(event: Event) {
     if (event instanceof MessageEvent && typeof event.data === 'string') options.onMessage(event.data);
@@ -41,7 +41,7 @@ export function subscribe(url: string, options: Subscription) {
       clearTimeout(timer);
       timer = setTimeout(timeout, options.timeoutMs);
     } else close();
-    options.onError(retrying, open);
+    options.onError({ retrying, wasOpen: open });
     open = false;
   };
   return close;

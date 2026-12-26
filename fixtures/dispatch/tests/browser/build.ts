@@ -19,7 +19,7 @@ export function expectDispatch({
 }) {
   const root = join(import.meta.dirname, '../..');
   const modules = readFileSync(join(root, '.checks/modules.txt'), 'utf8');
-  for (const name of ['openapi-fetch', 'browser-session.ts', 'read-api.ts', 'session-events.ts']) {
+  for (const name of ['openapi-fetch', 'browser-session.ts', 'request-api.ts', 'session-events.ts']) {
     expect(modules).toContain(name);
   }
   for (const name of ['@tanstack/react-form', 'form-problems.tsx', '/product/editor.tsx', 'edit-order.ts']) {

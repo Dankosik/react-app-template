@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
-import { requestSession } from '../platform/browser-session';
+import { requestWithSession } from '../platform/browser-session';
 import { useUpload } from '../platform/upload';
 import { useLocale } from './locale';
 import { problemBody } from './orders';
@@ -27,7 +27,7 @@ export function Upload({ order: { workspace, number }, principal, onLoss }: Orde
     gcTime: 0,
     networkMode: 'always',
     queryFn: ({ signal }) =>
-      requestSession(url, { method: 'GET', signal, headers, timeoutMs: 10000 }, (status, body) => {
+      requestWithSession(url, { method: 'GET', signal, headers, timeoutMs: 10000 }, (status, body) => {
         if (status === 401) return 'expired' as const;
         if (status === 403) return 'denied' as const;
         if (status !== 200) throw new Error();

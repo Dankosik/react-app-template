@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
-import { requestSession } from '../platform/browser-session';
+import { requestWithSession } from '../platform/browser-session';
 
 const session = z.object({ principal: z.enum(['alex', 'blair']) });
 const anonymous = z.object({ status: z.literal(401), code: z.literal('unauthenticated'), title: z.string() });
@@ -18,7 +18,7 @@ export const sessionQuery = queryOptions({
   refetchOnReconnect: false,
   refetchOnWindowFocus: false,
   queryFn: ({ signal }) =>
-    requestSession('/auth/session', { method: 'GET', signal, timeoutMs }, (status, body) => {
+    requestWithSession('/auth/session', { method: 'GET', signal, timeoutMs }, (status, body) => {
       if (status === 401 && anonymous.safeParse(body).success) return null;
       if (status !== 200) throw new Error('Session unavailable');
       return session.parse(body);
@@ -30,7 +30,7 @@ function change(principal: Principal) {
 }
 
 export function login(principal: Principal) {
-  return requestSession('/auth/login', change(principal), (status, body) => {
+  return requestWithSession('/auth/login', change(principal), (status, body) => {
     if (status !== 200) throw new Error('Sign-in failed');
     const current = session.parse(body);
     if (current.principal !== principal) throw new Error('Unexpected account');
@@ -39,7 +39,7 @@ export function login(principal: Principal) {
 }
 
 export function logout(principal: Principal) {
-  return requestSession('/auth/logout', change(principal), status => {
+  return requestWithSession('/auth/logout', change(principal), status => {
     if (status !== 204) throw new Error('Sign-out failed');
   });
 }

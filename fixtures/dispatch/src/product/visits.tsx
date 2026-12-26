@@ -59,9 +59,9 @@ function Receipt({ order, principal, onLoss, receipt }: OrderActions & { receipt
         queryFn: ({ signal }) =>
           readVisit({ workspace, number, receipt }, principal, AbortSignal.any([signal, budget])),
       });
-      return current.retryAt === undefined ? { terminal: true as const } : { retryAt: current.retryAt };
+      return current.retryAtMs === undefined ? { terminal: true as const } : { retryAtMs: current.retryAtMs };
     }
-    void trackReceipt(check, { signal, timeoutMs: 10000, maxReads: 3, notBefore: previous?.retryAt ?? 0 })
+    void trackReceipt(check, { signal, timeoutMs: 10000, maxReads: 3, notBeforeMs: previous?.retryAtMs ?? 0 })
       .then(result => {
         if (!signal.aborted) setWatch(result === 'terminal' ? 'done' : 'paused');
       })

@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { requestSession } from '../../src/platform/browser-session';
+import { requestWithSession } from '../../src/platform/browser-session';
 
 const server = createServer((request, response) => {
   if (request.url === '/redirect') {
@@ -38,19 +38,21 @@ const write = { method: 'POST', headers: { 'X-Marker': '1' }, timeoutMs: 2000 } 
 
 test('exposes HTTP problems and empty confirmations to the decoder and refuses redirected writes', async () => {
   const decode = (status: number, body: unknown) => ({ status, body });
-  await expect(requestSession(`${origin}/signed-out`, read, decode)).resolves.toStrictEqual({
+  await expect(requestWithSession(`${origin}/signed-out`, read, decode)).resolves.toStrictEqual({
     status: 401,
     body: { code: 'expired' },
   });
-  await expect(requestSession(`${origin}/logout`, write, decode)).resolves.toStrictEqual({
+  await expect(requestWithSession(`${origin}/logout`, write, decode)).resolves.toStrictEqual({
     status: 204,
     body: undefined,
   });
-  await expect(requestSession(`${origin}/redirect`, write, decode)).rejects.toThrow('Session request failed');
+  await expect(requestWithSession(`${origin}/redirect`, write, decode)).rejects.toThrow(
+    'Session request failed',
+  );
 });
 
 test('parse errors never expose raw session diagnostics', async () => {
-  await expect(requestSession(origin, read, () => null)).rejects.toMatchObject({
+  await expect(requestWithSession(origin, read, () => null)).rejects.toMatchObject({
     message: 'Session request failed',
   });
 });
@@ -58,12 +60,12 @@ test('parse errors never expose raw session diagnostics', async () => {
 test('the session deadline and caller cancellation cover response consumption', async () => {
   const controller = new AbortController();
   const started = once(server, 'startedBody');
-  const pending = requestSession(`${origin}/slow`, { ...read, signal: controller.signal }, () => null);
+  const pending = requestWithSession(`${origin}/slow`, { ...read, signal: controller.signal }, () => null);
   await started;
   controller.abort();
   await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
   await expect(
-    requestSession(`${origin}/slow`, { ...read, timeoutMs: 100 }, () => null),
+    requestWithSession(`${origin}/slow`, { ...read, timeoutMs: 100 }, () => null),
   ).rejects.toMatchObject({
     name: 'TimeoutError',
   });

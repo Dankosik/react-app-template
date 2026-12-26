@@ -66,7 +66,7 @@ export function OrderStream({ principal, params, onDisconnect }: Props) {
         }
         refresh();
       },
-      onError(retrying, wasOpen) {
+      onError({ retrying, wasOpen }) {
         setState(retrying ? 'retrying' : 'stopped');
         if (wasOpen) disconnected();
         // EventSource hides HTTP status. Existing reads handle access loss.

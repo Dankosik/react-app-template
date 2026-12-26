@@ -1,6 +1,6 @@
 import createClient from 'openapi-fetch';
 import { z } from 'zod';
-import { ApiReadError, readApi } from '../platform/read-api';
+import { ApiRequestError, requestApi } from '../platform/request-api';
 import type { components, operations, paths } from './dispatch';
 
 export const client = createClient<paths>({
@@ -57,14 +57,14 @@ export function problem(status: number, body: unknown) {
 
 export function orderFailure(error: unknown) {
   if (error instanceof OrderProblem) return error.code;
-  return error instanceof ApiReadError ? error.kind : 'unexpected';
+  return error instanceof ApiRequestError ? error.kind : 'unexpected';
 }
 
 export function readOrder(
   path: operations['getOrder']['parameters']['path'],
   { signal, principal, baseUrl = '' }: Options,
 ) {
-  return readApi(
+  return requestApi(
     signal =>
       client.GET('/api/workspaces/{workspace}/orders/{number}', {
         baseUrl,
@@ -100,7 +100,7 @@ export function listOrders(
         )
       );
     });
-  return readApi(
+  return requestApi(
     signal =>
       client.GET('/api/workspaces/{workspace}/orders', {
         baseUrl,

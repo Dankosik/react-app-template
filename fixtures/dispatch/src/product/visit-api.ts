@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createIntent, type Outcome } from '../platform/intent';
-import { readApi } from '../platform/read-api';
+import { requestApi } from '../platform/request-api';
 import type { operations } from './dispatch';
 import { client, orderFailure, problem, problemBody } from './orders';
 import type { Address } from './reads';
@@ -37,7 +37,7 @@ async function sendVisit(
   signal: AbortSignal,
 ): Promise<Outcome<string, Code | 'unauthenticated' | 'forbidden'>> {
   try {
-    const accepted = await readApi(
+    const accepted = await requestApi(
       signal =>
         client.POST('/api/workspaces/{workspace}/orders/{number}/visits', {
           signal,
@@ -76,7 +76,7 @@ export async function readVisit(
   signal: AbortSignal,
 ) {
   let retryAfter: string | null = null;
-  const status = await readApi(
+  const status = await requestApi(
     async signal => {
       const reply = await client.GET('/api/workspaces/{workspace}/orders/{number}/visits/{receipt}', {
         signal,
@@ -90,5 +90,5 @@ export async function readVisit(
   );
   if (status.state !== 'pending') return { state: status.state };
   if (!retryAfter || !/^\d+$/.test(retryAfter)) throw new Error('Missing scheduling delay');
-  return { state: status.state, retryAt: Date.now() + Math.max(1, Number(retryAfter)) * 1000 };
+  return { state: status.state, retryAtMs: Date.now() + Math.max(1, Number(retryAfter)) * 1000 };
 }
