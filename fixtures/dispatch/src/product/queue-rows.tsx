@@ -1,7 +1,7 @@
 import { Link, useRouter } from '@tanstack/react-router';
-import type { ComponentType } from 'react';
 import { useLocale } from './locale';
 import type { Order, OrderQuery } from './orders';
+import type { renderers } from './queue-renderers';
 import { sessionQuery } from './session';
 
 export type QueueRows = {
@@ -12,10 +12,9 @@ export type QueueRows = {
 };
 
 export type QueueView = {
-  id: string;
+  id: keyof typeof renderers;
   label: string;
   size: 25 | 500;
-  Rows: ComponentType<QueueRows>;
 };
 
 export function OrderLink({ order: { workspace, number } }: { order: Order }) {

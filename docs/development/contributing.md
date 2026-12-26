@@ -38,9 +38,24 @@ To prove the omission check, copy `fixtures/dispatch-controls/download.tsx` over
 
 Run commands from the repository root. The fixture commands rebuild disposable copies from [tracked inputs](../building-an-app.md) and share the root installation. Edit `fixtures/`, never `.fixtures/`. A failed run can be retried by rebuilding just that copy. The two plural commands run all fixture builds and browser suites respectively. Keep the browser suites sequential because each starts Caddy on loopback port 4387. [Dispatch](../service-contracts.md) and [Rooms](../building-an-app.md#verify-a-second-service) each start their own loopback service during tests. The container receives just the default output and the reference Caddy configuration.
 
-The read-only and editor controls replace `src/product/actions.tsx` and `src/product/queue-views.ts` and supply their own browser journeys. Both keep the ordinary queue. The editor control includes the table, and the full product also includes the virtual list. They share the HTTP service, build settings and test helpers. [Artifact assertions](../../fixtures/dispatch/tests/browser/build.ts) cover the module list and emitted scripts, styles and assets. For a negative control, add a visible `.queue-table` rule to `.fixtures/dispatch-readonly/src/product/theme.css`, run `pnpm exec vite build .fixtures/dispatch-readonly` and rerun its browser checks. Expect the CSS assertion to fail. Rebuild that copy from the table to restore it.
+The read-only and editor controls replace `actions.tsx`, `queue-views.ts` and `queue-renderers.ts` in the product and supply their own browser journeys. Both keep the ordinary queue. The editor control includes the table, and the full product also includes the virtual list. They share the HTTP service, build settings and test helpers. [Artifact assertions](../../fixtures/dispatch/tests/browser/build.ts) cover the module list and emitted scripts, styles and assets. For a negative control, add a visible `.queue-table` rule to `.fixtures/dispatch-readonly/src/product/theme.css`, run `pnpm exec vite build .fixtures/dispatch-readonly` and rerun its browser checks. Expect the CSS assertion to fail. Rebuild that copy from the table to restore it.
 
 `pnpm check:fixtures` starts with `pnpm check:dispatch` to detect stale wire declarations. Run `pnpm generate:dispatch` after changing the service schema and check the Dispatch build for incompatible consumers. Each Vite build writes a local `.checks/modules.txt` beside `dist/`. The static product tests inspect this list, including lazy chunks, the published files and browser traffic. Keep these directories together for local checks and ship only `dist/`. Dispatch and Rooms disable Playwright tracing for session journeys because traces can capture cookies and typed notes. Use only disposable test data even when investigating a failure locally.
+
+## Exercise a release change
+
+The full Dispatch fixture builds A and a disposable B under `.fixtures/dispatch/.checks/release-b/`. The plural fixture commands in CI include both the build and the browser exercise. Use the same commands locally or focus on a single journey after building.
+
+```sh
+pnpm check:fixture dispatch
+pnpm exec playwright test -c .fixtures/dispatch release-visit.spec.ts
+```
+
+In the [combined check](../../fixtures/dispatch/tests/browser/release-visit.spec.ts), Alex edits South 42 and requests a visit. After activation a fresh tab opens B while Blair's independent A tab still loads its original queue. Removing A's queue makes Alex's first request fail. The test checks the draft and receipt before deliberate reload, reads the outcome as Alex, verifies denial as Blair and restores A. The service must record exactly one visit and no order edit.
+
+Use the [measurement guide](../performance.md) for before and after runs, the [host example](../releases.md) for preparation and rollback and the [recovery guide](../recovery.md) for offline and failed loads. Keep disposable copies out of `dist/`. The [single-image check](../delivery.md#run-the-reference-server) continues to run against Proofroom.
+
+To check that an unused recovery module would be detected, build the editor-only control and append `void import('./platform/recovery');` to `.fixtures/dispatch-edit/src/main.tsx`. Run `pnpm exec vite build .fixtures/dispatch-edit` and repeat its browser test. The module check should fail even though no recovery UI was added. Restore with `pnpm check:fixture dispatch-edit`.
 
 ## Choose a check that can fail for the right reason
 

@@ -1,6 +1,7 @@
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type Dispatch,
+  type ReactNode,
   type SetStateAction,
   useEffect,
   useEffectEvent,
@@ -25,6 +26,7 @@ export type VisitState = {
 };
 
 type Props = OrderActions & {
+  children?: (hasReference: boolean) => ReactNode;
   state: VisitState | undefined;
   setState: Dispatch<SetStateAction<VisitState | undefined>>;
 };
@@ -100,7 +102,7 @@ function Receipt({ order, principal, onLoss, receipt }: OrderActions & { receipt
   );
 }
 
-export function Visits({ order, principal, onLoss, state, setState }: Props) {
+export function Visits({ order, principal, onLoss, state, setState, children }: Props) {
   const { t } = useLocale();
   const { workspace, number } = order;
   const prefix = `${principal}:${workspace}:${number}:`;
@@ -143,7 +145,7 @@ export function Visits({ order, principal, onLoss, state, setState }: Props) {
     }
   }
 
-  return (
+  const visits = (
     <section className="site-visits" aria-label={t('Site visits')}>
       <form
         onSubmit={event => {
@@ -234,5 +236,11 @@ export function Visits({ order, principal, onLoss, state, setState }: Props) {
         </>
       )}
     </section>
+  );
+  return (
+    <>
+      {visits}
+      {children?.(!!(state?.accepted || selected || reference))}
+    </>
   );
 }

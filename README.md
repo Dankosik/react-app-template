@@ -19,6 +19,8 @@ For a built copy run `pnpm build` followed by `pnpm serve`. The reference server
 
 Three [replacement products](docs/development/contributing.md#run-a-single-product) exercise the same foundation. Minimal counts keyboard actions at `/session`. [Dispatch](docs/service-contracts.md) opens a protected work order, resolves concurrent edits and follows a site visit from acceptance to scheduling. Its [optional integrations](docs/building-an-app.md#choose-dispatch-integrations) add German copy, uploads, downloads, live updates, room presence and error reports. [Rooms](docs/building-an-app.md#verify-a-second-service) books and reschedules a room, including recovery after a lost reply. Each lives under `fixtures/` with its own document, source and browser journeys. The two services run only during local or CI checks.
 
+The [two-release walkthrough](docs/releases.md) uses local Dispatch builds to exercise a cutover, a missing queue module and a rollback. Compare [what loads on each journey](docs/performance.md) and [how a user can protect an open edit](docs/recovery.md) before choosing a delivery policy.
+
 ## Make it yours
 
 | Goal | Start here |
@@ -28,7 +30,7 @@ Three [replacement products](docs/development/contributing.md#run-a-single-produ
 | Connect a backend | [Service contracts](docs/service-contracts.md) |
 | Release and roll back | [Delivery](docs/delivery.md) |
 | Extend or verify the foundation | [Contributing](docs/development/contributing.md) and [agent instructions](AGENTS.md) |
-| Distinguish available behavior from planned work | [Roadmap](docs/roadmap.md) |
+| Review verified examples and remaining product decisions | [Roadmap](docs/roadmap.md) |
 
 Use Astro for public content when the document is the primary experience. This application runs in the browser and can sit beside a marketing site. It can use Nilshift or another HTTP service. Neither is required to build, test or serve the sample.
 
