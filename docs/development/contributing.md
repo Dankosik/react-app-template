@@ -2,25 +2,37 @@
 
 ## Work independently
 
-For dependency changes, follow the [installation policy](install-policy.md) for permissions, urgent patches and the generator's known peer mismatch.
+For dependency changes, follow the [installation policy](install-policy.md) and [review the dependency diff](dependency-review.md) manually. CI reports peer issues. It leaves the generator's known TypeScript mismatch visible and treats exit code 1 from `pnpm peers check` as advisory. Review the full report for new issues.
 
 Keep main read-only during development. For a repository with an upstream, fetch main before creating a task branch and check drift again before final validation. Give concurrent writers separate worktrees. Stage only owned changes. Keep publishing and merging separate from implementation.
 
-Use the tool versions in `.tool-versions` and the package manager pinned in the manifest. With mise, install the tools and make them available on PATH. Select workspace TypeScript and Biome in your editor. Extensions and Git hooks are optional. The verification job uses the following sequence from the repository root.
+Use the tool versions in `.tool-versions` and the package manager pinned in the manifest. With mise, install the tools and make them available on PATH. Select workspace TypeScript and Biome in your editor. Extensions and Git hooks are optional.
+
+## Reproduce CI
+
+The [verification job](../../.github/workflows/ci.yml) runs sequentially on pull requests and pushes to main. It checks declarations on every run, covering changes to the manifest, lockfile, workspace policy, generator and schema without path filters. Run this sequence from the repository root.
 
 ```sh
-actionlint
-lychee --offline --include-fragments README.md AGENTS.md docs
-pnpm install --frozen-lockfile
-pnpm check
-pnpm check:fixtures
-pnpm exec playwright install --with-deps chromium
-pnpm test:fixtures
-pnpm test:browser
-pnpm test:container
+(
+  set -e
+  export CI=true TYPECHECK_FULL=1
+  actionlint
+  lychee --offline --include-fragments README.md AGENTS.md docs
+  pnpm install --frozen-lockfile
+  pnpm peers check || test "$?" -eq 1
+  pnpm lint
+  pnpm typecheck
+  pnpm test
+  pnpm build
+  pnpm check:fixtures
+  pnpm exec playwright install --with-deps chromium
+  pnpm test:fixtures
+  pnpm test:browser
+  pnpm test:container
+)
 ```
 
-On a machine with browser dependencies already installed, `pnpm exec playwright install chromium` is sufficient. Docker is needed for the final command. Both browser commands exercise the last build, so rebuild after source changes.
+On a machine with browser dependencies already installed, `pnpm exec playwright install chromium` is sufficient. Docker is needed for the final command. All three browser commands use the preceding builds. Rebuild after source changes.
 
 Separate worktrees can run browser checks concurrently. Caddy or Docker assigns a fresh loopback port and Playwright passes that address to the browser workers. The [container check](../../scripts/test-container.sh) maps the host port to 8080 and removes its own container and image tag on exit. Keep suites sequential within one worktree because each run replaces its `test-results/`.
 
@@ -64,7 +76,7 @@ For a negative control, copy `fixtures/dispatch-controls/download.tsx` over `.fi
 
 Playwright tracing is off by default. Keep session, draft, upload and receipt tests untagged. Use only disposable inputs and avoid assertions that print private values. The shared [configuration](../../playwright.config.ts) suppresses automatic page snapshots. Local failure reports can still contain test source and error details.
 
-Reserve `@trace-safe` for individual reviewed synthetic tests with no private input, such as the [delivery checks](../../tests/browser/delivery.spec.ts). Playwright matches this marker in tags and titles. Never put it on a suite. Run from the repository root so each invocation replaces the previous results. After a native or container failure, CI retains only `test-results/synthetic/*/trace.zip` for three days.
+Reserve `@trace-safe` for individual reviewed synthetic tests with no private input, such as the [delivery checks](../../tests/browser/delivery.spec.ts). Playwright matches this marker in tags and titles. Never put it on a suite. Traces exclude source files and test attachments. Run from the repository root so each invocation replaces the previous results. After a fixture, root or container browser failure, CI retains only `test-results/synthetic/*/trace.zip` for three days.
 
 ## Exercise a release change
 

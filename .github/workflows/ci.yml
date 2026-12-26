@@ -11,6 +11,10 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    # Hosted run 51981725275 took 196s. Allow for full declarations and cold installs.
+    timeout-minutes: 10
+    env:
+      TYPECHECK_FULL: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -19,21 +23,44 @@ jobs:
         with:
           cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - run: actionlint
-      - run: lychee --offline --include-fragments README.md AGENTS.md docs
-      - run: pnpm install --frozen-lockfile
-      - run: |-
-          pnpm check
-          pnpm check:fixtures
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: |-
-          pnpm test:fixtures
-          pnpm test:browser
+      - name: Validate workflows
+        run: actionlint
+      - name: Check offline links and fragments
+        run: lychee --offline --include-fragments README.md AGENTS.md docs
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Report peer dependency issues
+        run: |
+          pnpm peers check || {
+            code=$?
+            if [ "$code" -ne 1 ]; then exit "$code"; fi
+            echo "::warning::pnpm peers check exited 1. Review the report and the known generator mismatch in docs/development/install-policy.md."
+          }
+      - name: Lint all source inputs
+        run: pnpm lint
+      - name: Check root browser and tooling types
+        run: pnpm typecheck
+      - name: Test root contracts
+        run: pnpm test
+      - name: Build the root application
+        run: pnpm build
+      - name: Check Dispatch generation and verify fixture builds
+        run: pnpm check:fixtures
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Test fixtures in Chromium
+        id: fixtures
+        run: pnpm test:fixtures
+      - name: Test the root build in Chromium
         id: browser
-      - run: pnpm test:container
+        run: pnpm test:browser
+      - name: Test the same root build in the container
         id: container
+        run: pnpm test:container
       - name: Keep failed browser traces
-        if: failure() && (steps.browser.outcome == 'failure' || steps.container.outcome == 'failure')
+        if: >-
+          failure() && (steps.fixtures.outcome == 'failure' ||
+          steps.browser.outcome == 'failure' || steps.container.outcome == 'failure')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-traces
