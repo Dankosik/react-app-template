@@ -2,8 +2,6 @@ import { once } from 'node:events';
 import { expect, type Page } from '@playwright/test';
 import { north, south, test } from './fixture';
 
-test.use({ trace: 'off' });
-
 async function enter(page: Page, url: string, account: 'Alex' | 'Blair') {
   await page.goto(url);
   await page.getByRole('button', { name: `Sign in as ${account}` }).press('Enter');

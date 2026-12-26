@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('document fallback keeps asset and server routes separate', async ({ request }) => {
+test('document fallback keeps asset and server routes separate', { tag: '@trace-safe' }, async ({
+  request,
+}) => {
   const headers = { Accept: 'text/html' };
   const home = await request.get('/', { headers });
   expect(home.status()).toBe(200);
@@ -18,7 +20,7 @@ test('document fallback keeps asset and server routes separate', async ({ reques
   expect((await request.post('/no-write', { headers })).status()).not.toBe(200);
 });
 
-test('the bundled script is immutable', async ({ page }) => {
+test('the bundled script is immutable', { tag: '@trace-safe' }, async ({ page }) => {
   const script = page.waitForResponse(r => r.request().resourceType() === 'script');
   await page.goto('/');
   expect((await script).headers()['cache-control']).toContain('immutable');

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
 import { hold, north, south, test } from './fixture';
 
-test.use({ trace: 'off', viewport: { width: 360, height: 720 } });
+test.use({ viewport: { width: 360, height: 720 } });
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 

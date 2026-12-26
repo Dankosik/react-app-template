@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { hold, north, test } from './fixture';
 
-test.use({ trace: 'off', viewport: { width: 320, height: 640 }, timezoneId: 'America/New_York' });
+test.use({ viewport: { width: 320, height: 640 }, timezoneId: 'America/New_York' });
 
 const queue = '/workspaces/north/orders?prefix=42&view=table';
 const catalog = /\/assets\/de-[^/]+\.js$/;

@@ -2,8 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { hold, south, test } from './fixture';
 
-test.use({ trace: 'off' });
-
 test('checking a conflicting order leaves an outstanding receipt read alone', async ({ page, service }) => {
   await page.goto(service.origin + south);
   const button = (name: string) => page.getByRole('button', { name, exact: true });

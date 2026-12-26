@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import type { Dispatch } from '../service/dispatch';
 import { deliverLate, hold, north, south, test } from './fixture';
 
-test.use({ trace: 'off', viewport: { width: 320, height: 640 } });
+test.use({ viewport: { width: 320, height: 640 } });
 
 const path = `/api${south}/visits`;
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });

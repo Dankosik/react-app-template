@@ -1,8 +1,6 @@
 import { expect } from '@playwright/test';
 import { deliverLate, hold, north, south, test } from './fixture';
 
-test.use({ trace: 'off' });
-
 test('a failed refresh leaves the authorized order and draft usable', async ({ page, service }) => {
   await page.goto(service.origin + north);
   await page.getByRole('button', { name: 'Sign in as Alex' }).click();

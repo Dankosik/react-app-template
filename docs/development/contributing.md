@@ -40,7 +40,13 @@ Run commands from the repository root. The fixture commands rebuild disposable c
 
 The read-only and editor controls replace `actions.tsx`, `queue-views.ts` and `queue-renderers.ts` in the product and supply their own browser journeys. Both keep the ordinary queue. The editor control includes the table, and the full product also includes the virtual list. They share the HTTP service, build settings and test helpers. [Artifact assertions](../../fixtures/dispatch/tests/browser/build.ts) cover the module list and emitted scripts, styles and assets. For a negative control, add a visible `.queue-table` rule to `.fixtures/dispatch-readonly/src/product/theme.css`, run `pnpm exec vite build .fixtures/dispatch-readonly` and rerun its browser checks. Expect the CSS assertion to fail. Rebuild that copy from the table to restore it.
 
-`pnpm check:fixtures` starts with `pnpm check:dispatch` to detect stale wire declarations. Run `pnpm generate:dispatch` after changing the service schema and check the Dispatch build for incompatible consumers. Each Vite build writes a local `.checks/modules.txt` beside `dist/`. The static product tests inspect this list, including lazy chunks, the published files and browser traffic. Keep these directories together for local checks and ship only `dist/`. Dispatch and Rooms disable Playwright tracing for session journeys because traces can capture cookies and typed notes. Use only disposable test data even when investigating a failure locally.
+`pnpm check:fixtures` starts with `pnpm check:dispatch` to detect stale wire declarations. Run `pnpm generate:dispatch` after changing the service schema and check the Dispatch build for incompatible consumers. Each Vite build writes a local `.checks/modules.txt` beside `dist/`. The static product tests inspect this list, including lazy chunks, the published files and browser traffic. Keep these directories together for local checks and ship only `dist/`.
+
+## Keep browser diagnostics private
+
+Playwright tracing is off by default. Keep session, draft, upload and receipt tests untagged. Use only disposable inputs and avoid assertions that print private values. The shared [configuration](../../playwright.config.ts) suppresses automatic page snapshots. Local failure reports can still contain test source and error details.
+
+Reserve `@trace-safe` for individual reviewed synthetic tests with no private input, such as the [delivery checks](../../tests/browser/delivery.spec.ts). Playwright matches this marker in tags and titles. Never put it on a suite. Run from the repository root so each invocation replaces the previous results. After a native or container failure, CI retains only `test-results/synthetic/*/trace.zip` for three days.
 
 ## Exercise a release change
 

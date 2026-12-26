@@ -3,8 +3,6 @@ import { expect, type Page } from '@playwright/test';
 import type { Dispatch } from '../service/dispatch';
 import { hold, north, south, test } from './fixture';
 
-test.use({ trace: 'off' });
-
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const title = (page: Page) => page.getByRole('textbox', { name: 'Title', exact: true });
 const row = (page: Page, number: number) => page.getByRole('group', { name: `Contact window ${number}` });

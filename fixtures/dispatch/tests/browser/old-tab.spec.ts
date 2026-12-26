@@ -3,8 +3,6 @@ import { expect, type Page } from '@playwright/test';
 import { hold, north } from './fixture';
 import { test } from './releases';
 
-test.use({ trace: 'off' });
-
 const queue = '/workspaces/north/orders';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 

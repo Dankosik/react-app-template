@@ -2,8 +2,6 @@ import { expect } from '@playwright/test';
 import { expectDispatch } from './build';
 import { north, test } from './fixture';
 
-test.use({ trace: 'off' });
-
 test('a confirmed edit and subsequent read need no receipt tracking', async ({ page, service }) => {
   expectDispatch({ edit: true, visits: false, recovery: false, table: true, virtual: false });
   await page.goto(service.origin + north);

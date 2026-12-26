@@ -3,8 +3,6 @@ import { expect, type Page } from '@playwright/test';
 import { south } from './fixture';
 import { test } from './releases';
 
-test.use({ trace: 'off' });
-
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 test('one accepted visit survives cutover, deliberate reload, account change and rollback', async ({

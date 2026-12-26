@@ -4,13 +4,11 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { test as base, expect, type Page } from '@playwright/test';
 import { type Rooms, withRooms } from '../service/rooms';
 
-process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 const test = base.extend<{ rooms: Rooms }>({
   rooms: async ({ baseURL }, use) => {
     await withRooms(use, baseURL);
   },
 });
-test.use({ trace: 'off' });
 
 const link = '/rooms/quay/2030-06-11';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });

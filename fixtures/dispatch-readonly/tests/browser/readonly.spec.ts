@@ -2,8 +2,6 @@ import { expect } from '@playwright/test';
 import { expectDispatch } from './build';
 import { north, test } from './fixture';
 
-test.use({ trace: 'off' });
-
 test('ordinary queue ships without advanced views and pages by keyboard', async ({ page, service }) => {
   const requests: string[] = [];
   page.on('request', request => requests.push(new URL(request.url()).pathname));

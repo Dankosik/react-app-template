@@ -1,8 +1,6 @@
 import { test as base, type Page } from '@playwright/test';
 import { type Dispatch, withDispatch } from '../service/dispatch';
 
-// Keep cookie headers and editor contents out of CI traces and failure snapshots.
-process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 export const test = base.extend<{ service: Dispatch }>({
   service: async ({ baseURL }, use) => {
     await withDispatch(use, baseURL);
