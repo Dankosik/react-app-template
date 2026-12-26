@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { hasChangedEntry } from '../platform/recovery';
 import { Editor, type EditorState } from './editor';
 import { useLocale } from './locale';
-import { queueScreen } from './queue-search';
+import { queueScreen } from './queue-screen';
 import { type VisitState, Visits } from './visits';
 import type { OrderActions } from './work-order';
 
