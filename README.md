@@ -1,0 +1,33 @@
+# React app template
+
+**Your first commit should be a user-facing feature.**
+
+A source-owned foundation for interactive web applications. Start a customer portal, an operator console or a creative tool with a working browser application, typed navigation, query caching and static delivery. Every copy can evolve and ship independently.
+
+## Try it locally
+
+Use the tools in `.tool-versions` and the package manager pinned in the manifest. With mise available, run `mise install` and put those tools on your PATH.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open the URL Vite prints. The sample, **Proofroom**, lets a reviewer filter prints, switch layouts, make decisions and export a JSON record. Try selecting Pending, approving a print and reloading. The filtered collection should still reflect your decision. There is no account, remote submission or setup secret. Use sample data only. Reviews live in this browser profile on this origin. Export before clearing site data.
+
+For a built copy run `pnpm build` followed by `pnpm serve`. The reference server listens on loopback port 8080 by default.
+
+## Make it yours
+
+| Goal | Start here |
+| --- | --- |
+| Ship the first product feature | [Building an app](docs/building-an-app.md) |
+| Understand what belongs in the template | [Vision](docs/vision.md) and [architecture](docs/architecture/README.md) |
+| Connect a backend | [Service contracts](docs/service-contracts.md) |
+| Release and roll back | [Delivery](docs/delivery.md) |
+| Extend or verify the foundation | [Contributing](docs/development/contributing.md) and [agent instructions](AGENTS.md) |
+| Distinguish available behavior from planned work | [Roadmap](docs/roadmap.md) |
+
+Use Astro for public content when the document is the primary experience. This application runs in the browser and can sit beside a marketing site. It can use Nilshift or another HTTP service. Neither is required to build, test or serve the sample.
+
+Released under the [MIT license](LICENSE).

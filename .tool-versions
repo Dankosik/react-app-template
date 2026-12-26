@@ -1,0 +1,4 @@
+node 24.24.0
+caddy 2.11.9
+actionlint 1.7.12
+lychee 0.24.2

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.checks/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.*
+.DS_Store
+.codegraph/
