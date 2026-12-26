@@ -4,8 +4,13 @@ test('a session counts by keyboard without remote data or persistence', async ({
   const requests: string[] = [];
   page.on('request', request => {
     const url = new URL(request.url());
-    if (url.origin !== baseURL || !['document', 'script', 'stylesheet'].includes(request.resourceType())) {
-      requests.push(request.url());
+    if (
+      url.origin !== baseURL ||
+      request.method() !== 'GET' ||
+      !(url.pathname === '/session' || url.pathname.startsWith('/assets/')) ||
+      !['document', 'script', 'stylesheet'].includes(request.resourceType())
+    ) {
+      requests.push(url.pathname);
     }
   });
   const storage: string[] = [];
@@ -40,4 +45,6 @@ test('a session counts by keyboard without remote data or persistence', async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   expect(requests).toEqual([]);
   expect(storage).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual([]);
+  expect(await page.context().cookies()).toHaveLength(0);
 });

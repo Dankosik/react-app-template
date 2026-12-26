@@ -1,28 +1,10 @@
-import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
+import { type QueryClient, type UseQueryResult, useQuery } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, createRouter, Link } from '@tanstack/react-router';
-import { z } from 'zod';
-import { readJson } from '../platform/read-json';
-
-const params = z.object({
-  workspace: z.string().regex(/^[a-z]+$/),
-  number: z.string().regex(/^[1-9][0-9]*$/),
-});
-
-function orderQuery({ workspace, number }: z.infer<typeof params>) {
-  const order = z.object({
-    workspace: z.literal(workspace),
-    number: z.literal(number),
-    title: z.string().min(1),
-    location: z.string().min(1),
-  });
-  return queryOptions({
-    queryKey: ['order', workspace, number],
-    staleTime: Infinity, // These public orders are immutable for the life of this application.
-    retryOnMount: false,
-    queryFn: ({ signal }) =>
-      readJson(`/api/workspaces/${workspace}/orders/${number}`, order.parse, { signal, timeoutMs: 10000 }),
-  });
-}
+import { useState } from 'react';
+import { announceSessionChange, useSessionEvents } from '../platform/session-events';
+import { address, openOrder, retireOrders } from './reads';
+import { login, logout, type Principal, type Session, sessionQuery } from './session';
+import { WorkOrder } from './work-order';
 
 function Start({ title }: { title: string }) {
   return (
@@ -47,45 +29,145 @@ const home = createRoute({
 const detail = createRoute({
   getParentRoute: () => root,
   path: '/workspaces/$workspace/orders/$number',
-  params: { parse: raw => params.parse(raw) },
-  loader: ({ context, params }) => {
-    void context.client.prefetchQuery(orderQuery(params));
-  },
-  component: WorkOrder,
+  params: { parse: raw => address.parse(raw) },
+  loader: ({ context, params }) => openOrder(context.client, params),
+  onLeave: ({ context }) => retireOrders(context.client),
+  component: OrderRoute,
 });
 
-function WorkOrder() {
+const channel = 'dispatch-session';
+const names = { alex: 'Alex', blair: 'Blair' };
+type Draft = { owner: Principal; text: string };
+
+function OrderRoute() {
   const { workspace, number } = detail.useParams();
-  const order = useQuery(orderQuery({ workspace, number }));
+  const session = useQuery({ ...sessionQuery, enabled: false });
+  return <Visit key={`${workspace}/${number}`} session={session} />;
+}
+
+function Visit({ session }: { session: UseQueryResult<Session | null> }) {
+  const { client } = detail.useRouteContext();
+  const params = detail.useParams();
+  const [draft, setDraft] = useState<Draft>();
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState('');
+  const [denied, setDenied] = useState(false);
+  function check() {
+    setDenied(false);
+    openOrder(client, params);
+  }
+  const hidden = useSessionEvents(channel, reason => {
+    if (reason === 'logout') setDraft(undefined);
+    if (reason !== 'resume') setPending(false);
+    setFailure('');
+    check();
+  });
+  const principal = session.data?.principal;
+  if (principal && draft && draft.owner !== principal) setDraft(undefined);
+
+  async function changeSession(target: Principal | null) {
+    setPending(true);
+    setFailure('');
+    retireOrders(client);
+    try {
+      if (target) {
+        await login(target);
+      } else if (principal) {
+        await logout(principal);
+        setDraft(undefined);
+      }
+      // The active route in every tab performs its own lookup, including this one.
+      announceSessionChange(channel, target ? 'login' : 'logout');
+    } catch {
+      setFailure(target ? 'Couldn’t confirm sign-in.' : 'Couldn’t confirm sign-out.');
+      check();
+      setPending(false);
+    }
+  }
+
+  if (hidden || pending || session.isPending || session.isFetching) {
+    return (
+      <main>
+        <p role="status">Checking session…</p>
+      </main>
+    );
+  }
+  if (session.isError) {
+    return (
+      <main>
+        <p role="alert">{failure} Couldn’t check your session.</p>
+        <button type="button" onClick={check}>
+          Try again
+        </button>
+      </main>
+    );
+  }
+  if (!principal) {
+    return (
+      <main>
+        <Link to="/">Dispatch</Link>
+        <h1>Sign in</h1>
+        <p>Choose a local test account to open this work order.</p>
+        {failure && <p role="alert">{failure}</p>}
+        <div className="actions">
+          <button type="button" onClick={() => void changeSession('alex')}>
+            Sign in as Alex
+          </button>
+          <button type="button" onClick={() => void changeSession('blair')}>
+            Sign in as Blair
+          </button>
+        </div>
+      </main>
+    );
+  }
   return (
     <main>
       <header>
-        <strong>Dispatch</strong>
+        <Link to="/">Dispatch</Link>
         <nav aria-label="Workspace">
           {Object.entries({ north: 'North', south: 'South' }).map(([id, label]) => (
-            <Link key={id} to="/workspaces/$workspace/orders/$number" params={{ workspace: id, number }}>
+            <Link
+              key={id}
+              to="/workspaces/$workspace/orders/$number"
+              params={{ workspace: id, number: params.number }}
+            >
               {label}
             </Link>
           ))}
         </nav>
+        <button type="button" onClick={() => void changeSession(null)}>
+          Sign out
+        </button>
       </header>
+      {failure && <p role="alert">{failure}</p>}
       <p className="reference">
-        {workspace} / Work order {number}
+        {names[principal]} / {params.workspace} / Work order {params.number}
       </p>
-      {order.data ? (
+      {denied ? (
         <>
-          <h1>{order.data.title}</h1>
-          <p>Location · {order.data.location}</p>
-        </>
-      ) : order.isError ? (
-        <>
-          <p role="alert">Couldn’t load the work order.</p>
-          <button type="button" onClick={() => void order.refetch()}>
-            Try again
+          <h1>Access denied</h1>
+          <p>Choose another workspace or ask the owner for access.</p>
+          <button type="button" onClick={check}>
+            Check access
           </button>
         </>
       ) : (
-        <p role="status">Loading work order {number}…</p>
+        <WorkOrder
+          key={principal}
+          params={params}
+          principal={principal}
+          note={draft?.owner === principal ? draft.text : ''}
+          onEdit={text => setDraft({ owner: principal, text })}
+          onLoss={reason => {
+            retireOrders(client);
+            if (reason === 'expired') {
+              client.setQueryData(sessionQuery.queryKey, null);
+            } else {
+              setDraft(undefined);
+              setDenied(true);
+            }
+          }}
+        />
       )}
     </main>
   );

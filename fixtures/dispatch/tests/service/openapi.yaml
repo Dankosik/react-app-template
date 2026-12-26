@@ -1,20 +1,81 @@
 openapi: 3.1.0
 info:
   title: Dispatch
-  description: Public synthetic work orders for loopback tests.
-  version: 1.0.0
+  description: Synthetic browser sessions and protected work orders for loopback tests.
+  version: 2.0.0
   license:
     name: MIT
     identifier: MIT
 servers:
   - url: /
-security: []
+security:
+  - sessionCookie: []
 paths:
+  /api/status:
+    get:
+      operationId: getStatus
+      summary: Read public service status
+      security: []
+      responses:
+        '200':
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: ok }
+  /auth/login:
+    post:
+      operationId: login
+      summary: Select a synthetic principal and issue an opaque session cookie
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Principal'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CSRF'
+      responses:
+        '200':
+          $ref: '#/components/responses/Session'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /auth/session:
+    get:
+      operationId: getSession
+      summary: Identify the current principal
+      responses:
+        '200':
+          $ref: '#/components/responses/Session'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Revoke the current session and clear its cookie
+      parameters:
+        - $ref: '#/components/parameters/Principal'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CSRF'
+      responses:
+        '204':
+          description: Session revoked
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /api/workspaces/{workspace}/orders:
     get:
       operationId: listOrders
       summary: List work orders in a workspace
       parameters:
+        - $ref: '#/components/parameters/Principal'
         - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
@@ -25,6 +86,10 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '503':
@@ -34,6 +99,7 @@ paths:
       operationId: getOrder
       summary: Read a work order by its workspace and local number
       parameters:
+        - $ref: '#/components/parameters/Principal'
         - $ref: '#/components/parameters/Workspace'
         - name: number
           in: path
@@ -47,12 +113,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/Unavailable'
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-dispatch
   parameters:
+    Principal:
+      name: X-Principal
+      description: Synthetic login choice. On protected requests this must match the cookie owner.
+      in: header
+      required: true
+      schema:
+        $ref: '#/components/schemas/Principal'
+    Origin:
+      name: Origin
+      description: Browser-supplied origin must match the service origin.
+      in: header
+      required: true
+      schema: { type: string }
+    CSRF:
+      name: X-CSRF
+      description: Custom header required on unsafe requests. Cross-origin requests are never granted CORS access.
+      in: header
+      required: true
+      schema: { const: '1' }
     Workspace:
       name: workspace
       in: path
@@ -60,6 +154,9 @@ components:
       schema:
         $ref: '#/components/schemas/Workspace'
   schemas:
+    Principal:
+      type: string
+      enum: [alex, blair]
     Workspace:
       type: string
       pattern: '^[a-z]+$'
@@ -81,6 +178,38 @@ components:
           type: string
           minLength: 1
   responses:
+    Session:
+      description: Current account
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [principal]
+            properties:
+              principal:
+                $ref: '#/components/schemas/Principal'
+    Unauthenticated:
+      description: Session missing, expired or changed to another principal
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [status, code, title]
+            properties:
+              status: { const: 401 }
+              code: { const: unauthenticated }
+              title: { type: string }
+    Forbidden:
+      description: Access denied or unsafe request rejected
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [status, code, title]
+            properties:
+              status: { const: 403 }
+              code: { const: forbidden }
+              title: { type: string }
     NotFound:
       description: Unknown workspace, order or operation
       content:

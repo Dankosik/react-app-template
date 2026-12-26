@@ -1,0 +1,19 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect } from '@playwright/test';
+
+export function expectStaticBuild() {
+  const root = join(import.meta.dirname, '../..');
+  const modules = readFileSync(join(root, '.checks/modules.txt'), 'utf8').split('\n');
+  expect(modules.some(id => id.endsWith('/src/main.tsx'))).toBe(true);
+  const serviceModules =
+    /\/node_modules\/openapi-fetch\/|\/src\/platform\/(read-api|browser-session|session-events)\.ts/;
+  expect(modules.filter(id => serviceModules.test(id))).toEqual([]);
+  const dist = join(root, 'dist');
+  for (const file of readdirSync(dist, { recursive: true, encoding: 'utf8' })) {
+    if (file.endsWith('.js')) expect(modules).toContain(file);
+    if (!/\.(html|js|css|json|svg)$/.test(file)) continue;
+    const body = readFileSync(join(dist, file), 'utf8');
+    expect(body.match(/\/(auth|api)\//)?.[0], file).toBeUndefined();
+  }
+}

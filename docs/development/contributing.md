@@ -30,6 +30,8 @@ On a machine with browser dependencies already installed, `pnpm exec playwright 
 
 Run commands from the repository root. The fixture commands rebuild disposable copies from [tracked inputs](../building-an-app.md) and share the root installation. Edit `fixtures/`, never `.fixtures/`. A failed run can be retried by rebuilding just that copy. The two plural commands run both fixture builds and both browser suites respectively. Keep the browser suites sequential because each starts Caddy on loopback port 4387. Only the [Dispatch tests](../service-contracts.md) start a work-order service. The container still receives just the default output and the reference Caddy configuration.
 
+`pnpm check:fixtures` starts with `pnpm check:dispatch` to detect stale wire declarations. Run `pnpm generate:dispatch` after changing the service schema and check the Dispatch build for incompatible consumers. Each Vite build writes a local `.checks/modules.txt` beside `dist/`. The static product tests inspect this list, including lazy chunks, the published files and browser traffic. Keep these directories together for local checks and ship only `dist/`. Dispatch disables Playwright tracing for session journeys because traces can capture cookies and typed notes. Use only disposable test data even when investigating a failure locally.
+
 ## Choose a check that can fail for the right reason
 
 * `pnpm format` applies formatting and import organization. `pnpm check` checks source, types and Vitest contracts and produces the production bundle.

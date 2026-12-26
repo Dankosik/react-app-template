@@ -27,7 +27,7 @@ The test uses TypeScript module resolution on JavaScript and TypeScript sources,
 
 ### Independent capabilities
 
-A capability owns one technical guarantee that would otherwise be easy to lose. For example, the JSON read path applies cancellation and a caller-supplied deadline through body consumption, checks HTTP status and returns the product decoder's output. The product chooses the URL, accepted shape and recovery policy. An authenticated OpenAPI operation can use its own transport.
+A capability owns one technical guarantee that would otherwise be easy to lose. For example, the JSON read path applies cancellation and a caller-supplied deadline through body consumption, checks HTTP status and returns the product decoder's output. The product chooses the URL, accepted shape and recovery policy. The [service example](../service-contracts.md) connects a generated client to a bounded JSON operation. The session transport and tab events work independently of that client. The product owns the protected query keys, freshness, recovery and draft retention.
 
 ### Assembly
 

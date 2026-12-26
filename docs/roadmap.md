@@ -4,7 +4,7 @@
 
 The repository starts a static React application with typed navigation, a shared query client per mount, bounded JSON reads, runtime decoding and local delivery. Proofroom exercises filtering, switching layouts, reviewing a print, recovering from a storage failure and exporting decisions. The sample owns its assets and visual language.
 
-The sample's local persistence is a product choice. [Minimal and Dispatch](development/contributing.md#run-a-single-product) exercise replacement builds and shared checks. Minimal has no backend. Dispatch exercises public reads against a disposable loopback service with an example OpenAPI description. The template does not yet include a generated client, remote mutations, identity, a multi-tenant cache policy or real-time connections.
+The sample's local persistence is a product choice. [Minimal and Dispatch](development/contributing.md#run-a-single-product) exercise replacement builds and shared checks. Minimal has no backend. Dispatch demonstrates [typed HTTP reads, cookie sessions and scoped recovery](service-contracts.md) with synthetic accounts on loopback. A production identity provider, order writes and real-time connections remain outside this example.
 
 ## Planned work
 
@@ -12,7 +12,6 @@ Each milestone below calls for working code, an adopter and a failure check. Sel
 
 | Milestone | What to deliver | Evidence that matters |
 | --- | --- | --- |
-| Service-backed workflows | OpenAPI client generation, HTTP problem handling, session integration and scoped reads | A signed-in user can recover from expiry without another account seeing the previous user's results |
 | Safe changes | Forms, validation, operation receipts, conflict handling and uncertain outcomes | A lost confirmation can be reconciled without a duplicate effect and a failed refresh cannot undo a confirmed save |
 | Data-heavy screens | URL-driven pagination, accessible tables, complex fields and virtualized collections | Shared links restore the view and keyboard users can reach off-screen actions |
 | Independent adoption | A second application with different design, workflow and endpoint ownership | Replace all sample modules while reusing the same foundation and checks |

@@ -28,6 +28,8 @@ The [copy script](../scripts/check-fixture.mjs) recreates `.fixtures/minimal/` w
 
 To try another product, copy `fixtures/minimal/` to `fixtures/<name>/`, replace its four inputs and run the same commands with the new name. Add the commands to `check:fixtures` and `test:fixtures` in `package.json` for CI. Remove those entries and the corresponding source and generated directories to retire it.
 
+For a service-backed product, follow the [Dispatch adoption path](service-contracts.md#exercise-a-protected-read). If retiring Dispatch, remove its generation and drift scripts, the drift call in `check:fixtures` and the generated file exclusion in `biome.json`. Drop `openapi-typescript` and `openapi-fetch` when no remaining product uses them. The platform helpers use standard Fetch and can be removed with their tests independently. Proofroom and Minimal import none of the session or typed client wiring.
+
 For a standalone product, put the chosen inputs at the repository root. Remove any unused fixtures, their scripts and their CI steps. A counter like Minimal can drop `@base-ui/react`, `@fontsource-variable/dm-sans` and `lucide-react` once the gallery is gone. If no styles use Tailwind, remove its Vite plugin from `vite.config.ts` and drop `@tailwindcss/vite` and `tailwindcss`. Keep Zod for the JSON reader tests. Update the lockfile with pnpm and rerun the checks.
 
 ## What to learn from the sample
