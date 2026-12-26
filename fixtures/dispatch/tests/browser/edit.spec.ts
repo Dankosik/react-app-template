@@ -184,6 +184,50 @@ for (const status of [200, 422]) {
   });
 }
 
+test('a late v2 confirmation cannot replace v3 when its refresh fails', async ({ page, service }) => {
+  await open(page, service);
+  const heading = page.getByRole('heading', { level: 1 });
+  const path = `/api${north}`;
+  const gate = hold();
+  service.nextReply({ method: 'PUT', path, waitFor: gate.pending });
+  await title(page).fill('Inspect lamps');
+  const first = page.waitForResponse(response => response.request().method() === 'PUT');
+  await save(page);
+  const held = await first;
+  expect(held.status()).toBe(200);
+  page.once('dialog', dialog => dialog.accept());
+  await page.keyboard.press('Escape');
+
+  await button(page, 'Refresh').click();
+  await expect(heading).toHaveText('Inspect lamps');
+  await button(page, 'Edit order').click();
+  await expect(page.getByRole('heading', { name: 'Edit order · Version 2' })).toBeVisible();
+  await title(page).fill('Replace lamps');
+  const refreshed = page.waitForResponse(
+    response => response.request().method() === 'GET' && response.url() === service.origin + path,
+  );
+  await save(page);
+  await expect(page.getByText('Order saved.')).toBeVisible();
+  expect(await (await refreshed).json()).toMatchObject({ version: 3, title: 'Replace lamps' });
+  await expect(button(page, 'Refresh')).toBeEnabled();
+  await expect(heading).toHaveText('Replace lamps');
+
+  service.nextReply({ method: 'GET', path, fault: 'problem' });
+  gate.release();
+  expect(await held.json()).toMatchObject({ version: 2, title: 'Inspect lamps' });
+  await expect(page.getByRole('alert')).toContainText('Couldn’t refresh the work order.');
+  await expect(heading).toHaveText('Replace lamps');
+
+  const retry = page.waitForResponse(service.origin + path);
+  await button(page, 'Try again').press('Enter');
+  expect((await retry).request().method()).toBe('GET');
+  await expect(button(page, 'Refresh')).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(heading).toHaveText('Replace lamps');
+  expect(service.edits.map(edit => edit.version)).toEqual([2, 3]);
+  expect(writes(service)).toHaveLength(2);
+});
+
 for (const destination of ['same visit', 'new workspace']) {
   test(`a late denial withdraws only the original scope · ${destination}`, async ({ page, service }) => {
     await open(page, service);
