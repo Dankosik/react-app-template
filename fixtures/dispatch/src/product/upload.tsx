@@ -15,6 +15,7 @@ function receipt(upload: string, status: number, body: unknown) {
   if (status !== error.status) return;
   if (status === 413 && error.code === 'too_large') return 'Choose a photo up to 1 MiB.';
   if (status === 415 && error.code === 'unsupported_file') return 'Choose a PNG photo.';
+  return undefined;
 }
 
 export function Upload({ order: { workspace, number }, principal, onLoss }: OrderActions) {

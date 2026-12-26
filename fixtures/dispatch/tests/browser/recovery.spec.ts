@@ -3,8 +3,6 @@ import { expect, type Page } from '@playwright/test';
 import type { Dispatch } from '../service/dispatch';
 import { deliverLate, hold, north, south, test } from './fixture';
 
-test.use({ trace: 'off' });
-
 // Compare only the expected values. Locator failure snapshots can include the entire editor.
 async function expectHeading(page: Page, title: string) {
   await expect.poll(() => page.getByRole('heading', { level: 1 }).allTextContents()).toEqual([title]);

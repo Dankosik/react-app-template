@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
 import { deliverLate, hold, north, south, test } from './fixture';
 
-test.use({ trace: 'off', viewport: { width: 320, height: 680 } });
+test.use({ viewport: { width: 320, height: 680 } });
 
 const path = `/api${north}/report`;
 const northBytes = Buffer.from('Dispatch north/42\nCheck dock lights · Pier 6\n');

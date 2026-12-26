@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import type { Dispatch } from '../service/dispatch';
 import { north, test } from './fixture';
 
-test.use({ trace: 'off', viewport: { width: 320, height: 640 } });
+test.use({ viewport: { width: 320, height: 640 } });
 
 function consent(page: Page) {
   return page.getByRole('checkbox', { name: 'Send error reports until reload' });

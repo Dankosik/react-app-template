@@ -18,4 +18,6 @@ This repository gives a developer or coding agent a working starting point for a
 5. The product owns brand, layouts, navigation, permissions and business decisions. Keep optional capabilities independently usable. When omitted they should add no shipped code, requests, credentials or runtime services.
 6. Verify the observable result. Cover keyboard and mobile behavior for interactions, failed requests for remote work and direct links for navigation. Keep sample assertions separate from reusable checks.
 
-Work on a task branch and use separate worktrees for concurrent writers. Preserve unrelated work. Keep main read-only during development. Before claiming readiness, state what the next product reuses, what it must still implement and which checks ran.
+Work on a task branch and use separate worktrees for concurrent writers. Preserve unrelated work. Keep main read-only during development.
+
+Edit tracked product, overlay and shared inputs. Rebuild disposable copies with `pnpm verify:fixture <name>` or run `pnpm verify` for the root. `pnpm check:fast` skips builds and browsers. Browser-only commands exercise the last build. Follow [Contributing](docs/development/contributing.md#run-a-single-product) for focused checks. Report what the next product reuses, what it must still implement and which checks ran. Name any skipped or filtered checks and the behavior left unverified.

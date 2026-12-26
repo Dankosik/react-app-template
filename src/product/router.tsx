@@ -31,7 +31,7 @@ const search = z.object({
 export const galleryRoute = createRoute({
   getParentRoute: () => root,
   path: '/',
-  validateSearch: params => search.parse(params),
+  validateSearch: search,
   loader: ({ context }) => {
     void context.client.prefetchQuery(collection);
   },

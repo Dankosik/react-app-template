@@ -2,7 +2,22 @@ import { expect } from '@playwright/test';
 import { expectDispatch } from './build';
 import { north, test } from './fixture';
 
-test.use({ trace: 'off' });
+test('a shared long list falls back to the paged list and keeps the filters', async ({ page, service }) => {
+  await page.goto(`${service.origin}/workspaces/north/orders?view=virtual&prefix=10&page=2`);
+  await page.getByRole('button', { name: 'Sign in as Alex' }).press('Enter');
+  const view = page.getByRole('combobox', { name: 'View' });
+  const rows = page.getByRole('listitem');
+  await expect(view).toHaveValue('');
+  await expect(rows).toHaveCount(25);
+  await expect(rows.first()).toContainText('Open order 1025');
+  await view.selectOption('table');
+  await expect(page.getByRole('table')).toContainText('Open order 1000');
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ view: 'table', prefix: '10' });
+  await page.goBack();
+  await expect(rows.first()).toContainText('Open order 1025');
+  await page.reload();
+  await expect(rows.first()).toContainText('Open order 1025');
+});
 
 test('a confirmed edit and subsequent read need no receipt tracking', async ({ page, service }) => {
   expectDispatch({ edit: true, visits: false, recovery: false, table: true, virtual: false });

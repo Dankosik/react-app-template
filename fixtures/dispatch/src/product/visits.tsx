@@ -12,7 +12,7 @@ import {
 import * as z from 'zod/mini';
 import { trackReceipt } from '../platform/track-receipt';
 import { useLocale } from './locale';
-import { orderFailure } from './orders';
+import { accessLoss, orderFailure } from './orders';
 import { orderQueries } from './reads';
 import { readVisit, visitIntent } from './visit-api';
 import type { OrderActions } from './work-order';
@@ -67,10 +67,9 @@ function Receipt({ order, principal, onLoss, receipt }: OrderActions & { receipt
       })
       .catch(error => {
         if (signal.aborted) return;
-        const code = orderFailure(error);
-        if (code === 'unauthenticated' || code === 'forbidden') {
-          withdraw(code === 'unauthenticated' ? 'expired' : 'denied');
-        } else setWatch('failed');
+        const loss = accessLoss(orderFailure(error));
+        if (loss) withdraw(loss);
+        else setWatch('failed');
       });
     return () => controller.abort();
   }, [watch, client, principal, workspace, number, receipt, queryKey]);
@@ -129,8 +128,8 @@ export function Visits({ order, principal, onLoss, state, setState, children }: 
       setState({ note, accepted: result.receipt });
       setSelected(result.receipt);
     } else if (result.kind === 'unknown') {
-      if (result.reason === 'unauthenticated') onLoss('expired');
-      if (result.reason === 'forbidden') onLoss('denied');
+      const loss = accessLoss(result.reason);
+      if (loss) onLoss(loss);
     } else {
       const reason = result.kind === 'blocked' ? result.reason : result.kind;
       const blocked =

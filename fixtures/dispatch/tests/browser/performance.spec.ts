@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { hold, north, test } from './fixture';
 
-test.use({ trace: 'off', viewport: { width: 1280, height: 720 } });
+test.use({ viewport: { width: 1280, height: 720 } });
 
 const queue = '/workspaces/north/orders';
 const queueAsset = /\/assets\/queue-[^/]+\.js$/;

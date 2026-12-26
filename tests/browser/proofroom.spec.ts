@@ -34,6 +34,8 @@ test('reviewing a print updates the filter, persists on reload and exports the d
   await expect(editor).toHaveCount(0);
   await expect(page.getByRole('listitem')).toHaveCount(3);
   await expect(page.getByRole('heading', { name: 'Print review' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Review next' })).toBeFocused();
   await page.reload();
   await expect(page.getByRole('listitem')).toHaveCount(3);
   await page.getByRole('button', { name: /^Approved/ }).click();
@@ -62,7 +64,12 @@ test('reviewing a print updates the filter, persists on reload and exports the d
 });
 
 test('bad URL values, empty search and history have a way back', async ({ page }) => {
+  await page.goto('/?view=list&status=invalid');
+  await expect(page.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^All prints/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('listitem')).toHaveCount(8);
   await page.goto('/?view=invalid&status=invalid');
+  await expect(page.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('listitem')).toHaveCount(8);
   await page.getByRole('button', { name: /^Changes/ }).click();
   await expect(page.getByRole('listitem')).toHaveCount(1);
@@ -115,7 +122,7 @@ test('full browser storage retains the draft and allows retry', async ({ page })
   await expect(note).toHaveValue('Keep this draft');
 });
 
-test('small screens and keyboard users can open and dismiss a review', async ({ page }) => {
+test('a narrow dialog contains keyboard focus and returns it on Escape', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
@@ -123,17 +130,42 @@ test('small screens and keyboard users can open and dismiss a review', async ({ 
   });
   await page.setViewportSize({ width: 320, height: 680 });
   await page.goto('/');
-  const button = page.getByRole('button', { name: /Solar Drift/ });
+  const button = page.getByRole('button', { name: 'Review next' });
   await expect(button).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await button.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(button).toBeFocused();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('button', { name: 'Close review' })).toBeFocused();
+  const dialog = page.getByRole('dialog', { name: 'Solar Drift' });
+  const close = dialog.getByRole('button', { name: 'Close review' });
+  await expect(close).toBeFocused();
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.keyboard.press('Shift+Tab');
+  const save = dialog.getByRole('button', { name: 'Save review' });
+  await expect(save).toBeFocused();
+  await expect(save).toBeInViewport();
+  await expect(save).not.toHaveCSS('outline-width', '0px');
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await expect(close).toBeInViewport();
   await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
   await expect(button).toBeFocused();
   expect(errors).toEqual([]);
+});
+
+test('reduced motion removes the print zoom on hover', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const print = page.getByRole('button', { name: /Solar Drift/ });
+  const artwork = print.locator('svg');
+  await print.hover();
+  await expect(artwork).not.toHaveCSS('transform', 'none');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(artwork).toHaveCSS('transition-duration', '0s');
+  await expect(artwork).toHaveCSS('transform', 'none');
 });

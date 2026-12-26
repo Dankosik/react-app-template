@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { hold, test } from './fixture';
 
-test.use({ trace: 'off', viewport: { width: 1280, height: 720 } });
+test.use({ viewport: { width: 1280, height: 720 } });
 
 const queue = '/workspaces/north/orders';
 const order = (page: Page, number: number) =>

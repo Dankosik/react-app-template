@@ -2,8 +2,6 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { deliverLate, hold, test } from './fixture';
 
-test.use({ trace: 'off' });
-
 const queue = '/workspaces/north/orders';
 const path = `/api${queue}`;
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });

@@ -12,8 +12,8 @@ import {
   rmSync,
   unlinkSync,
 } from 'node:fs';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { expect } from '@playwright/test';
 import { withDispatch } from '../service/dispatch';
 import { test as base } from './fixture';
@@ -56,23 +56,25 @@ function deployment(site: string) {
 // Give the existing Dispatch gateway a private Caddy upstream for each test.
 export const test = base.extend<{ releases: ReturnType<typeof deployment> & { origin: string } }>({
   releases: async ({ request }, use) => {
-    const probe = createServer().listen(0, '127.0.0.1');
-    await once(probe, 'listening');
-    const address = probe.address();
-    probe.close();
-    if (!address || typeof address === 'string') throw new Error('Expected TCP');
-    const origin = `http://127.0.0.1:${address.port}`;
     const temp = mkdtempSync(join(root, '.checks/host-'));
     const site = join(temp, 'site');
     const caddy = spawn('caddy', ['run', '--config', 'deploy/Caddyfile'], {
       cwd: root,
-      env: { ...process.env, PORT: String(address.port), BIND: '127.0.0.1', SITE_ROOT: site },
+      env: { ...process.env, PORT: '0', BIND: '127.0.0.1', SITE_ROOT: site },
     });
     const closed = once(caddy, 'close');
     try {
       const releases = deployment(site);
-      await expect(async () => expect(await request.get(origin)).toBeOK()).toPass({ timeout: 5000 });
-      await use({ ...releases, origin });
+      for await (const line of createInterface({ input: caddy.stderr })) {
+        const address = /"actual_address":"(127\.0\.0\.1:\d+)"/.exec(line)?.[1];
+        if (address) {
+          const origin = `http://${address}`;
+          await expect(await request.get(origin)).toBeOK();
+          await use({ ...releases, origin });
+          return;
+        }
+      }
+      throw new Error('Caddy exited before reporting its release address');
     } finally {
       caddy.kill();
       await closed;

@@ -3,8 +3,6 @@ import { expect, type Page } from '@playwright/test';
 import type { Dispatch } from '../service/dispatch';
 import { hold, north, test } from './fixture';
 
-test.use({ trace: 'off' });
-
 const path = `/api${north}/attachments`;
 const photo = {
   name: `${randomUUID()}.png`,

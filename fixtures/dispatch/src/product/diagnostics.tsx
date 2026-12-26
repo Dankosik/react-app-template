@@ -46,9 +46,7 @@ function Consent({ enable }: { enable: (show: (reference: string) => void) => ()
   const { t } = useLocale();
   const [enabled, setEnabled] = useState(false);
   const [latest, setLatest] = useState('');
-  useEffect(() => {
-    if (enabled) return enable(setLatest);
-  }, [enabled, enable]);
+  useEffect(() => (enabled ? enable(setLatest) : undefined), [enabled, enable]);
   return (
     <footer style={{ maxWidth: '40rem', margin: 'auto', padding: '1.25rem', overflowWrap: 'anywhere' }}>
       <label>

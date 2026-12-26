@@ -4,8 +4,6 @@ import { expect } from '@playwright/test';
 import { north } from './fixture';
 import { builds, test } from './releases';
 
-test.use({ trace: 'off' });
-
 const headers = { Accept: 'text/html' };
 const heading = { A: 'Pending orders', B: 'Pending orders (B)' };
 

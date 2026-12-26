@@ -15,7 +15,9 @@ pnpm dev
 
 Open the URL Vite prints. The sample, **Proofroom**, lets a reviewer filter prints, switch layouts, make decisions and export a JSON record. Try selecting Pending, approving a print and reloading. The filtered collection should still reflect your decision. There is no account, remote submission or setup secret. Use sample data only. Reviews live in this browser profile on this origin. Export before clearing site data.
 
-For a built copy run `pnpm build` followed by `pnpm serve`. The reference server listens on loopback port 8080 by default.
+Run `pnpm serve:fresh` to build and serve the current source on loopback port 8080. Use `pnpm serve` to inspect the last build.
+
+Install Chromium once with `pnpm exec playwright install chromium`. Run `pnpm verify` for the root or `pnpm verify:fixture minimal` for a replacement. Each command checks the source, builds the selected product and runs its browser tests. For a quick pass without building, `pnpm check:fast` checks source across the repository and runs root types and Vitest.
 
 Three [replacement products](docs/development/contributing.md#run-a-single-product) exercise the same foundation. Minimal counts keyboard actions at `/session`. [Dispatch](docs/service-contracts.md) opens a protected work order, resolves concurrent edits and follows a site visit from acceptance to scheduling. Its [optional integrations](docs/building-an-app.md#choose-dispatch-integrations) add German copy, uploads, downloads, live updates, room presence and error reports. [Rooms](docs/building-an-app.md#verify-a-second-service) books and reschedules a room, including recovery after a lost reply. Each lives under `fixtures/` with its own document, source and browser journeys. The two services run only during local or CI checks.
 

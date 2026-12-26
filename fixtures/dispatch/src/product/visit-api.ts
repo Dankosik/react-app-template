@@ -2,7 +2,7 @@ import * as z from 'zod/mini';
 import { createIntent, type Outcome } from '../platform/intent';
 import { requestApi } from '../platform/request-api';
 import type { operations } from './dispatch';
-import { client, orderFailure, problem, problemBody } from './orders';
+import { client, orderFailure, problem } from './orders';
 import type { Address } from './reads';
 import type { Principal } from './session';
 
@@ -16,17 +16,16 @@ class VisitProblem extends Error {
   }
 }
 
-function visitProblem(status: number, body: unknown) {
-  const parsed = problemBody.safeParse(body);
-  if (!parsed.success || parsed.data.status !== status) return;
-  const { code } = parsed.data;
-  if (
-    (status === 400 && code === 'invalid_request') ||
-    (status === 409 && (code === 'mismatch' || code === 'in_progress' || code === 'unsupported')) ||
-    (status === 410 && code === 'expired')
-  )
-    return new VisitProblem(code);
-  return problem(status, body);
+export function visitProblem(status: number, body: unknown) {
+  return problem(status, body, code => {
+    if (
+      (status === 400 && code === 'invalid_request') ||
+      (status === 409 && (code === 'mismatch' || code === 'in_progress' || code === 'unsupported')) ||
+      (status === 410 && code === 'expired')
+    )
+      return new VisitProblem(code);
+    return undefined;
+  });
 }
 
 const receipt = z.object({ receipt: z.uuid() });

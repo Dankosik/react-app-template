@@ -49,17 +49,24 @@ class OrderProblem extends Error {
   }
 }
 
-export function problem(status: number, body: unknown) {
+export function problem(status: number, body: unknown, operation?: (code: string) => Error | undefined) {
   const parsed = problemBody.safeParse(body);
   if (!parsed.success || parsed.data.status !== status) return;
   for (const [httpStatus, code] of Object.entries(problems)) {
     if (Number(httpStatus) === status && parsed.data.code === code) return new OrderProblem(code);
   }
+  return operation?.(parsed.data.code);
 }
 
 export function orderFailure(error: unknown) {
   if (error instanceof OrderProblem) return error.code;
   return error instanceof ApiRequestError ? error.kind : 'unexpected';
+}
+
+export function accessLoss(...reasons: (string | undefined)[]) {
+  if (reasons.includes('unauthenticated')) return 'expired';
+  if (reasons.includes('forbidden')) return 'denied';
+  return undefined;
 }
 
 export function readOrder(

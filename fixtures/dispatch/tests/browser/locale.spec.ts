@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { hold, north, test } from './fixture';
 
-test.use({ trace: 'off', viewport: { width: 320, height: 640 }, timezoneId: 'America/New_York' });
+test.use({ viewport: { width: 320, height: 640 }, timezoneId: 'America/New_York' });
 
 const queue = '/workspaces/north/orders?prefix=42&view=table';
 const catalog = /\/assets\/de-[^/]+\.js$/;
@@ -38,6 +38,23 @@ test('changing languages preserves filter drafts, selection, the applied URL and
   await expect(page.getByRole('combobox', { name: 'Sprache' })).toHaveValue('de');
   await page.goBack();
   await expect(page.locator('#queue-results')).toHaveText('1 passender Auftrag · Seite 1 von 1');
+});
+
+test('pagination follows the language on a later page and after recovery', async ({ page, service }) => {
+  const url = `${service.origin}/workspaces/north/orders?page=42`;
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Sign in as Alex' }).press('Enter');
+  const status = page.getByRole('status').and(page.locator('#queue-results'));
+  await expect(status).toHaveText('Page 42 is no longer available. 1,001 matching orders.');
+  await page.getByLabel('Language').selectOption('de');
+  await expect(status).toHaveText('Seite 42 ist nicht mehr verfügbar. 1.001 passende Aufträge.');
+  await page.getByRole('button', { name: 'Zur Seite 41' }).press('Enter');
+  await expect(status).toHaveText('1.001 passende Aufträge · Seite 41 von 41');
+  await page.getByRole('button', { name: 'Vorherige Seite' }).press('Enter');
+  await expect(status).toHaveText('1.001 passende Aufträge · Seite 40 von 41');
+  await page.getByLabel('Sprache').selectOption('en');
+  await expect(status).toHaveText('1,001 matching orders · Page 40 of 41');
+  expect(service.requests.filter(path => path === 'GET /api/workspaces/north/orders')).toHaveLength(3);
 });
 
 test('translate existing client and service errors without changing the order, draft or PUT values', async ({

@@ -1,8 +1,33 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,css,json,jsonc,astro}"] },
-  "html": { "experimentalFullSupportEnabled": true },
+  "files": { "includes": ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,css,json,jsonc}"] },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noReactPropAssignments": "error",
+        "noUndeclaredDependencies": "error"
+      },
+      "nursery": { "useControlLabel": "error" },
+      "suspicious": {
+        "noImportCycles": "error",
+        "noPlaywrightForceOption": "error",
+        "noPlaywrightWaitForTimeout": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "src/**",
+        "fixtures/*/src/**",
+        "fixtures/dispatch-controls/*",
+        "!fixtures/dispatch-controls/*.spec.ts"
+      ],
+      "linter": { "rules": { "correctness": { "noNodejsModules": "error" } } }
+    }
+  ],
   "formatter": {
     "includes": ["**", "!fixtures/dispatch/src/product/dispatch.d.ts"],
     "indentStyle": "space",

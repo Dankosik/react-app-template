@@ -3,8 +3,6 @@ import { expect, type Page } from '@playwright/test';
 import type { Dispatch } from '../service/dispatch';
 import { hold, north, south, test } from './fixture';
 
-test.use({ trace: 'off' });
-
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const title = (page: Page) => page.getByRole('textbox', { name: 'Title', exact: true });
 const row = (page: Page, number: number) => page.getByRole('group', { name: `Contact window ${number}` });
@@ -80,6 +78,38 @@ test('narrow keyboard edit preserves field identity through reordering, rejectio
   await expect(first.getByLabel('Start')).toHaveValue('09:00');
   await expect(second.getByLabel('Start')).toHaveValue('08:15');
   await expect(second.getByLabel('End')).toHaveValue('08:45');
+});
+
+test.describe('mobile editor', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 320, height: 640 } });
+
+  test('tap to correct a rejected window and confirm one save', async ({ page, service }) => {
+    await page.goto(service.origin + north);
+    await button(page, 'Sign in as Alex').tap();
+    await button(page, 'Edit order').tap();
+    const start = row(page, 1).getByLabel('Start');
+    const submit = button(page, 'Save changes');
+    await start.tap();
+    await start.fill('07:30');
+    const rejection = page.waitForResponse(response => response.request().method() === 'PUT');
+    await submit.tap();
+    expect((await rejection).status()).toBe(422);
+    await expect(start).toHaveAccessibleDescription('Start at or after 08:00.');
+    await expect(start).toBeFocused();
+    await expect(start).toBeInViewport();
+    await expect(start).toHaveValue('07:30');
+    expect(writes(service)).toHaveLength(1);
+    expect(service.edits).toHaveLength(0);
+
+    await start.tap();
+    await start.fill('08:15');
+    await expect(start).not.toHaveAttribute('aria-invalid');
+    await submit.tap();
+    await expect(page.getByText('Order saved.')).toBeVisible();
+    await expect(button(page, 'Edit order')).toBeFocused();
+    expect(writes(service)).toHaveLength(2);
+    expect(service.edits.map(edit => edit.windows[0]?.start)).toEqual(['08:15']);
+  });
 });
 
 test('Escape and Cancel confirm dirty discard and return focus', async ({ page, service }) => {
@@ -186,10 +216,55 @@ for (const status of [200, 422]) {
   });
 }
 
-for (const destination of ['same visit', 'new workspace']) {
+test('a late v2 confirmation cannot replace v3 when its refresh fails', async ({ page, service }) => {
+  await open(page, service);
+  const heading = page.getByRole('heading', { level: 1 });
+  const path = `/api${north}`;
+  const gate = hold();
+  service.nextReply({ method: 'PUT', path, waitFor: gate.pending });
+  await title(page).fill('Inspect lamps');
+  const first = page.waitForResponse(response => response.request().method() === 'PUT');
+  await save(page);
+  const held = await first;
+  expect(held.status()).toBe(200);
+  page.once('dialog', dialog => dialog.accept());
+  await page.keyboard.press('Escape');
+
+  await button(page, 'Refresh').click();
+  await expect(heading).toHaveText('Inspect lamps');
+  await button(page, 'Edit order').click();
+  await expect(page.getByRole('heading', { name: 'Edit order · Version 2' })).toBeVisible();
+  await title(page).fill('Replace lamps');
+  const refreshed = page.waitForResponse(
+    response => response.request().method() === 'GET' && response.url() === service.origin + path,
+  );
+  await save(page);
+  await expect(page.getByText('Order saved.')).toBeVisible();
+  expect(await (await refreshed).json()).toMatchObject({ version: 3, title: 'Replace lamps' });
+  await expect(button(page, 'Refresh')).toBeEnabled();
+  await expect(heading).toHaveText('Replace lamps');
+
+  service.nextReply({ method: 'GET', path, fault: 'problem' });
+  gate.release();
+  expect(await held.json()).toMatchObject({ version: 2, title: 'Inspect lamps' });
+  await expect(page.getByRole('alert')).toContainText('Couldn’t refresh the work order.');
+  await expect(heading).toHaveText('Replace lamps');
+
+  await expect(button(page, 'Try again')).toBeEnabled();
+  const retry = page.waitForResponse(service.origin + path);
+  await button(page, 'Try again').press('Enter');
+  expect((await retry).request().method()).toBe('GET');
+  await expect(button(page, 'Refresh')).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(heading).toHaveText('Replace lamps');
+  expect(service.edits.map(edit => edit.version)).toEqual([2, 3]);
+  expect(writes(service)).toHaveLength(2);
+});
+
+for (const destination of ['same visit', 'new workspace', 'new account']) {
   test(`a late denial withdraws only the original scope · ${destination}`, async ({ page, service }) => {
-    await open(page, service);
-    await title(page).fill('North draft');
+    await open(page, service, destination === 'new account' ? south : north);
+    await title(page).fill('First draft');
     const gate = hold();
     service.nextReply({ method: 'PUT', fault: 'forbidden', waitFor: gate.pending });
     const response = page.waitForResponse(response => response.request().method() === 'PUT');
@@ -201,11 +276,15 @@ for (const destination of ['same visit', 'new workspace']) {
     if (destination === 'new workspace') {
       await page.getByRole('link', { name: 'South' }).click();
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Replace pump seal');
+    } else if (destination === 'new account') {
+      await button(page, 'Sign out').click();
+      await button(page, 'Sign in as Blair').click();
+      await expect(page.getByText('Blair / south / Work order 42')).toBeVisible();
     }
     await button(page, 'Edit order').click();
     await title(page).fill('Second draft');
     gate.release();
-    await held.finished();
+    expect(await held.json()).toMatchObject({ status: 403, code: 'forbidden' });
     if (destination === 'same visit') {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Access denied');
       await button(page, 'Check access').click();
@@ -215,7 +294,13 @@ for (const destination of ['same visit', 'new workspace']) {
       await button(page, 'Refresh').click();
       await expect(button(page, 'Refresh')).toBeEnabled();
       await expect(title(page)).toHaveValue('Second draft');
+      if (destination === 'new account')
+        expect(service.decisions.filter(d => d.path === `/api${south}`).at(-1)).toMatchObject({
+          principal: 'blair',
+          status: 200,
+        });
     }
+    expect(writes(service)).toHaveLength(1);
     expect(service.edits).toHaveLength(0);
   });
 }
@@ -228,6 +313,7 @@ test('a failed refresh after confirmation retries only the read', async ({ page,
   await expect(page.getByText('Order saved.')).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Couldn’t refresh');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saved order');
+  await expect(button(page, 'Try again')).toBeEnabled();
   await button(page, 'Try again').press('Enter');
   await expect(button(page, 'Refresh')).toBeEnabled();
   expect(writes(service)).toHaveLength(1);

@@ -3,8 +3,6 @@ import { expect, type Page } from '@playwright/test';
 import { hold, north } from './fixture';
 import { test } from './releases';
 
-test.use({ trace: 'off' });
-
 const queue = '/workspaces/north/orders';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
@@ -122,10 +120,16 @@ test('a service failure after cutover retries the read without a version check',
   releases.activate('B');
   const path = `/api${north}`;
   service.nextReply({ path, fault: 'problem' });
+  const collection = hold();
+  service.nextReply({ method: 'GET', path: `/api${queue}`, waitFor: collection.pending });
   const start = service.requests.length;
   await button(page, 'Refresh').press('Enter');
   await expect(page.getByRole('alert')).toHaveText('Couldn’t refresh the work order.');
-  await button(page, 'Try again').press('Enter');
+  const retry = button(page, 'Try again');
+  await expect(retry).toBeDisabled();
+  collection.release();
+  await expect(retry).toBeEnabled();
+  await retry.press('Enter');
   await expect(button(page, 'Refresh')).toBeEnabled();
   await expect(title).toHaveValue('Check lamps');
   expect(service.requests.slice(start).sort()).toEqual([

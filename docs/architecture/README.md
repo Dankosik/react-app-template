@@ -21,9 +21,9 @@ The document and application entry belong to the adopter. Import shared behavior
 
 ### Checking imports
 
-`pnpm check` runs the [platform import test](../../tests/platform/dependencies.test.ts) through Vitest. Local imports from `src/platform/` must stay there. Capabilities cannot import `src/platform/assembly/`. Both layers can use installed packages. When the test reports `source -> target`, move product wiring to `src/main.tsx` or `src/product/` and pass the needed value into the capability.
+Browser code cannot import `tests/` or Node built-ins, even for types. Local imports from `src/platform/` must stay there. Capabilities cannot import `src/platform/assembly/`. Both layers can use installed browser packages. When the [import test](../../tests/platform/dependencies.test.ts) reports `source -> target`, move product wiring to `src/main.tsx` or `src/product/` and pass the needed value into the capability. Keep test helpers and Node code outside the browser project.
 
-The test uses TypeScript module resolution on JavaScript and TypeScript sources, including unused files, type imports, re-exports and literal `import()` calls. It checks relative paths and Vite root paths, including direct imports of styles and assets. It cannot follow computed imports, globs, CSS references or URLs constructed at runtime. Check emitted files and browser requests when replacing a product or removing a capability.
+Vitest runs this check in the root and each assembled fixture, after overlays have replaced their base files. The [browser project](../../tsconfig.browser.json) must select platform files. The test uses TypeScript module resolution on JavaScript and TypeScript sources, including unused files, type imports, re-exports and literal `import()` calls. It checks relative paths and Vite root paths, including direct imports of styles and assets. It cannot follow computed imports, globs, CSS references or URLs constructed at runtime. Check emitted files and browser requests when replacing a product or removing a capability.
 
 ### Independent capabilities
 

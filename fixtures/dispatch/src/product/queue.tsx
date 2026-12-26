@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocale } from './locale';
-import { type OrderQuery, orderFailure } from './orders';
+import { accessLoss, type OrderQuery, orderFailure } from './orders';
 import { renderers } from './queue-renderers';
 import { QueueList } from './queue-rows';
 import { type Search, selectedView } from './queue-search';
@@ -22,7 +22,7 @@ export type QueueProps = {
 const from = '/protected/workspaces/$workspace/orders';
 
 export function Queue({ principal, workspace, query, onLoss }: QueueProps) {
-  const { t, locale, matches } = useLocale();
+  const { t, pagination, goToPage } = useLocale();
   const search = useSearch({ from });
   const navigate = useNavigate({ from: '/workspaces/$workspace/orders' });
   const router = useRouter();
@@ -31,12 +31,11 @@ export function Queue({ principal, workspace, query, onLoss }: QueueProps) {
   const { page = 1, size = 25, priority, prefix, sort } = query;
   const result = useQuery(queueQuery(principal, workspace, query));
   const { data } = result;
-  const reason = orderFailure(result.error);
+  const loss = accessLoss(orderFailure(result.error));
   const withdraw = useEffectEvent(onLoss);
   useEffect(() => {
-    if (reason === 'unauthenticated' || reason === 'forbidden')
-      withdraw(reason === 'forbidden' ? 'denied' : 'expired');
-  }, [reason]);
+    if (loss) withdraw(loss);
+  }, [loss]);
   const [draft, setDraft] = useState(prefix ?? '');
   const [applied, setApplied] = useState(prefix);
   if (applied !== prefix) {
@@ -50,9 +49,8 @@ export function Queue({ principal, workspace, query, onLoss }: QueueProps) {
   });
   const restore = returnTarget?.href === router.state.location.href ? returnTarget.number : undefined;
   const pendingFocus = useRef<string | undefined>(restore && `order-${restore}`);
-  const count = data && `${data.total.toLocaleString(locale)} ${matches(data.total)}`;
-  const pages = data && Math.max(1, Math.ceil(data.total / size));
-  const outOfRange = pages !== undefined && page > pages;
+  const pages = data ? Math.max(1, Math.ceil(data.total / size)) : 0;
+  const outOfRange = !!data && page > pages;
   useEffect(() => {
     if (!restore) delete router.options.context.returnFocus.current;
     if (result.isFetching || !pendingFocus.current) return;
@@ -69,7 +67,7 @@ export function Queue({ principal, workspace, query, onLoss }: QueueProps) {
     else document.getElementById(target)?.focus();
   }, [router, data, outOfRange, restore, result.isFetching]);
 
-  if (reason === 'unauthenticated' || reason === 'forbidden') return null;
+  if (loss) return null;
 
   function change(update: Search, replace = false) {
     if (update.page) pendingFocus.current = 'queue-results';
@@ -169,16 +167,14 @@ export function Queue({ principal, workspace, query, onLoss }: QueueProps) {
             ? t('No orders in this workspace.')
             : !data.total
               ? t('No matching orders.')
-              : outOfRange
-                ? `${t('Page')} ${page} ${t('is no longer available.')} ${count}.`
-                : `${count} · ${t('Page')} ${page} ${t('of')} ${pages}`
+              : pagination({ count: data.total, page, pages, outOfRange })
           : result.isFetching
             ? t('Loading queue…')
             : null}
       </p>
       {outOfRange && (
         <button type="button" id="last-page" onClick={() => change({ page: pages }, true)}>
-          {t('Go to page')} {pages}
+          {goToPage(pages)}
         </button>
       )}
       {data && data.total > 0 && !outOfRange && (

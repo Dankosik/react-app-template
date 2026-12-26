@@ -3,8 +3,6 @@ import { expect } from '@playwright/test';
 import { expectDispatch } from './build';
 import { north, test } from './fixture';
 
-test.use({ trace: 'off' });
-
 test('only the selected integration ships, and ordinary recovery works without the others', async ({
   page,
   service,

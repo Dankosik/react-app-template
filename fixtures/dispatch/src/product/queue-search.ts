@@ -1,17 +1,6 @@
-import { queryOptions } from '@tanstack/react-query';
 import * as z from 'zod/mini';
 import type { OrderQuery } from './orders';
 import { queueViews } from './queue-views';
-
-export const queueScreen = queryOptions({
-  queryKey: ['dispatch', 'queue-screen'],
-  queryFn: () => import('./queue'),
-  staleTime: Infinity,
-  retryOnMount: false,
-  refetchOnWindowFocus: false,
-  refetchOnReconnect: false,
-  networkMode: 'always',
-});
 
 const viewId = z.string().check(z.refine(id => queueViews.some(view => view.id === id)));
 

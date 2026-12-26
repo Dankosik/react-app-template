@@ -1,0 +1,51 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "automerge": false,
+  "autoApprove": false,
+  "ignoreScripts": true,
+  "separateMajorMinor": true,
+  "github-actions": { "pinDigests": true },
+  "dockerfile": { "pinDigests": true },
+  "packageRules": [
+    { "matchDatasources": ["npm"], "minimumReleaseAge": "1 day", "internalChecksFilter": "strict" },
+    {
+      "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "React and types"
+    },
+    {
+      "matchPackageNames": ["tailwindcss", "@tailwindcss/vite"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Tailwind CSS"
+    },
+    {
+      "matchPackageNames": ["caddyserver/caddy", "caddy"],
+      "groupName": "Caddy host and image"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.tool-versions$/"],
+      "matchStrings": ["(?:^|\\n)node +(?<currentValue>\\S+)"],
+      "depNameTemplate": "node",
+      "datasourceTemplate": "node-version"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.tool-versions$/"],
+      "matchStrings": ["(?:^|\\n)caddy +(?<currentValue>\\S+)"],
+      "depNameTemplate": "caddyserver/caddy",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.tool-versions$/"],
+      "matchStrings": ["(?:^|\\n)lychee +(?<currentValue>\\S+)"],
+      "depNameTemplate": "lycheeverse/lychee",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^lychee-v(?<version>.+)$"
+    }
+  ]
+}
