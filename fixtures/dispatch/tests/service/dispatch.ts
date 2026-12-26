@@ -179,7 +179,11 @@ export async function withDispatch(run: (service: Dispatch) => Promise<void>, st
     const path = request.url?.split('?')[0] ?? '/';
     if (!/^\/(api|auth)(\/|$)/.test(path)) {
       if (!staticOrigin || request.method !== 'GET') return response.writeHead(404).end();
-      const headers = { accept: request.headers.accept ?? '*/*' };
+      const validator = request.headers['if-none-match'];
+      const headers = {
+        accept: request.headers.accept ?? '*/*',
+        ...(validator && { 'if-none-match': validator }),
+      };
       const upstream = get(staticOrigin, { path, headers }, asset => {
         response.writeHead(asset.statusCode ?? 502, asset.headers);
         asset.pipe(response);

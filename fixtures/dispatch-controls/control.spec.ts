@@ -10,7 +10,14 @@ test('only the selected integration ships, and ordinary recovery works without t
   service,
 }) => {
   const variant = basename(resolve(import.meta.dirname, '../..')).slice('dispatch-'.length);
-  expectDispatch({ edit: true, visits: true, table: true, virtual: true, connected: [variant] });
+  expectDispatch({
+    edit: true,
+    visits: true,
+    recovery: true,
+    table: true,
+    virtual: true,
+    connected: [variant],
+  });
   const sockets: string[] = [];
   const requests: string[] = [];
   page.on('websocket', socket => sockets.push(socket.url()));

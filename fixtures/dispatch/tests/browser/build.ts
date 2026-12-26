@@ -6,12 +6,14 @@ export function expectDispatch({
   connected = [],
   edit,
   visits,
+  recovery,
   table,
   virtual,
 }: {
   connected?: string[];
   edit: boolean;
   visits: boolean;
+  recovery: boolean;
   table: boolean;
   virtual: boolean;
 }) {
@@ -27,6 +29,7 @@ export function expectDispatch({
     expect(modules.includes(name), name).toBe(visits);
   }
   expect(modules).not.toContain('/tests/service/');
+  expect(modules.includes('/platform/recovery.ts')).toBe(recovery);
   expect(modules).toContain('/product/queue.tsx');
   expect(modules.includes('/product/queue-table.tsx')).toBe(table);
   for (const name of ['/product/queue-virtual.tsx', '@tanstack/react-virtual', '@tanstack/virtual-core']) {
@@ -52,6 +55,7 @@ export function expectDispatch({
   expect(styles.includes('.site-visits')).toBe(visits);
   expect(scripts.includes('If-Match')).toBe(edit);
   expect(scripts.includes('Idempotency-Key')).toBe(visits);
+  expect(scripts.includes('Discard and reload queue')).toBe(recovery);
   expect(styles.includes('.queue-table')).toBe(table);
   expect(scripts.includes('Review selected orders')).toBe(table);
   expect(styles.includes('.queue-virtual')).toBe(virtual);

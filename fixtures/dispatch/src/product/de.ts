@@ -58,6 +58,20 @@ export default loadCatalog('de', {
   of: 'von',
   'is no longer available.': 'ist nicht mehr verfügbar.',
   'Loading queue…': 'Auftragsliste wird geladen…',
+  'Open queue': 'Auftragsliste öffnen',
+  'Reload queue': 'Auftragsliste neu laden',
+  'Stay on this order': 'Beim Auftrag bleiben',
+  'Continue to queue': 'Weiter zur Auftragsliste',
+  'Discard and open queue': 'Verwerfen und Auftragsliste öffnen',
+  'Discard and reload queue': 'Verwerfen und Auftragsliste neu laden',
+  'The app version changed. Reload to open the queue.':
+    'Die App-Version hat sich geändert. Laden Sie die Seite neu, um die Auftragsliste zu öffnen.',
+  'Couldn’t open the queue. Check your connection before reloading.':
+    'Die Auftragsliste konnte nicht geöffnet werden. Prüfen Sie vor dem Neuladen Ihre Verbindung.',
+  'Leaving clears unsaved work. Submitted changes can still take effect.':
+    'Beim Verlassen gehen ungespeicherte Eingaben verloren. Gesendete Änderungen können noch wirksam werden.',
+  'Copy your receipt reference before leaving.': 'Kopieren Sie vor dem Verlassen die Belegreferenz.',
+  'Check the visit request before leaving.': 'Prüfen Sie vor dem Verlassen die Terminanfrage.',
   'Go to page': 'Zur Seite',
   'Queue pages': 'Seiten der Auftragsliste',
   'Previous page': 'Vorherige Seite',

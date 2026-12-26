@@ -25,7 +25,7 @@ test('ordinary queue ships without advanced views and pages by keyboard', async 
 });
 
 test('a simple draft survives refresh without remote commands or retries', async ({ page, service }) => {
-  expectDispatch({ edit: false, visits: false, table: false, virtual: false });
+  expectDispatch({ edit: false, visits: false, recovery: false, table: false, virtual: false });
   await page.goto(service.origin + north);
   await page.getByRole('button', { name: 'Sign in as Alex' }).press('Enter');
   const note = page.getByLabel('Draft note');

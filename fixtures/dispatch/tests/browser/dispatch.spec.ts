@@ -13,6 +13,7 @@ test('public landing works with no session or service requests', async ({ page, 
   expectDispatch({
     edit: true,
     visits: true,
+    recovery: true,
     table: true,
     virtual: true,
     connected: ['locale', 'upload', 'download', 'stream', 'presence', 'diagnostics'],

@@ -28,6 +28,10 @@ Terminate HTTPS at the public edge. Preserve the request origin expected by the 
 
 Serve fingerprinted assets immutably and revalidate the HTML. Upload the new assets before switching the document. Retain the previous assets while active tabs may still need them. A single image replacement alone does not provide that retention.
 
+Run the [two-release example](releases.md) to rehearse preparation, activation, retirement and rollback on loopback. Keep the complete release artifacts outside the serving directory. If you already retired a referenced file, restore it from that release **before** rolling back its HTML. Keep the service compatible in both directions, including sessions, outstanding receipts and writes that can complete during the switch.
+
+The [stale-tab recovery example](recovery.md) leaves the editor mounted while checking whether the requested code is available. The [combined browser journey](../fixtures/dispatch/tests/browser/release-visit.spec.ts) uses separate browser caches so one old tab can fetch its retained file while a second later experiences a real miss. It also checks that changing releases never repeats a visit request.
+
 Check a cold visit, a nested link, a missing asset, a reserved route and a previously open tab. Keep the prior document and its assets together for rollback. Coordinate API changes so both active client versions work during the transition. Do not silently reload over a draft. If a browser cannot recover an old chunk, offer a deliberate reload with an explanation of what might be lost.
 
 Keep previews isolated from production accounts, credentials and commercial side effects. CI builds and exercises local artifacts only. Publication and changes to real services require separate authorization.

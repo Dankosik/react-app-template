@@ -5,7 +5,8 @@ import { announceSessionChange, useSessionEvents } from '../platform/session-eve
 import { useActions } from './actions';
 import { integrations } from './integrations';
 import { localeOptions, useLocale } from './locale';
-import { Queue, queueRequest, queueSearch } from './queue';
+import type { QueueProps } from './queue';
+import { queueRequest, queueScreen, queueSearch } from './queue-search';
 import { address, openVisit, retireOrders, type Target } from './reads';
 import { login, logout, type Principal, sessionQuery } from './session';
 import { type OrderActions, WorkOrder } from './work-order';
@@ -84,8 +85,10 @@ const queue = createRoute({
   params: { parse: raw => address.pick({ workspace: true }).parse(raw) },
   validateSearch: raw => queueSearch.parse(raw),
   loaderDeps: ({ search }) => queueRequest(search),
-  loader: ({ context, params, deps, cause }) =>
-    openVisit(context.client, { ...params, query: deps }, cause === 'stay'),
+  loader: ({ context, params, deps, cause }) => {
+    openVisit(context.client, { ...params, query: deps }, cause === 'stay');
+    void context.client.prefetchQuery(queueScreen);
+  },
   component: QueueRoute,
 });
 const detail = createRoute({
@@ -108,6 +111,22 @@ function QueueRoute() {
   const { workspace } = queue.useParams();
   const query = queue.useLoaderDeps();
   return <Visit key={workspace} params={{ workspace, query }} />;
+}
+
+function Queue(props: QueueProps) {
+  const { t } = useLocale();
+  const screen = useQuery(queueScreen);
+  if (screen.isPending) return <p role="status">{t('Loading queue…')}</p>;
+  if (screen.isError)
+    return (
+      <>
+        <p role="alert">{t('Couldn’t load the queue.')}</p>
+        <button type="button" onClick={() => location.reload()}>
+          {t('Reload queue')}
+        </button>
+      </>
+    );
+  return <screen.data.Queue {...props} />;
 }
 
 function Visit({ params }: { params: Target }) {

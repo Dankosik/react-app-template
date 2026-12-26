@@ -67,4 +67,4 @@ A single application and package is sufficient for the reference product. Extrac
 | Biome, Vitest and Playwright with axe | Check source, exercise real I/O and verify built journeys with a browser | A failure requires another environment, device, assistive technology or live service |
 | Caddy and an optional container | Reproduce routing, response headers and cache behavior locally | The deployment platform can serve the same artifact and preserve those guarantees |
 
-Keep the manifest limited to active consumers. The [roadmap](../roadmap.md) records intended capabilities that still need reference integrations.
+Keep the manifest limited to active consumers. The [roadmap](../roadmap.md) links each milestone to a reference journey and identifies what an adopter still owns.

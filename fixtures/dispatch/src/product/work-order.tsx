@@ -18,7 +18,7 @@ type Props = {
   note: string;
   onEdit: (text: string) => void;
   onLoss: OrderActions['onLoss'];
-  actions: (props: OrderActions) => ReactNode;
+  actions: (props: OrderActions, hasNote: boolean) => ReactNode;
 };
 
 export function WorkOrder({ principal, params, note, onEdit, onLoss, actions }: Props) {
@@ -68,7 +68,7 @@ export function WorkOrder({ principal, params, note, onEdit, onLoss, actions }: 
           <small>
             {t('Only in this tab. Leaving this order, reloading or signing out clears the note.')}
           </small>
-          {actions({ order: order.data, principal, onLoss })}
+          {actions({ order: order.data, principal, onLoss }, !!note)}
           {integrations.tools?.({ order: order.data, principal, onLoss })}
         </>
       )}

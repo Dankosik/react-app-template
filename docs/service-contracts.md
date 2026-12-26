@@ -1,6 +1,6 @@
 # Connecting a service
 
-This is an integration guide. The sample reads a static catalog and saves browser-local reviews. It has no identity service or remote write path. See the [roadmap](roadmap.md) for planned integrations.
+The sample reads a static catalog and saves browser-local reviews. It has no identity service or remote write path. See the [roadmap](roadmap.md) for the service-backed examples.
 
 ## Start at the HTTP boundary
 
@@ -65,14 +65,14 @@ Try `/workspaces/north/orders?prefix=10&sort=desc&page=2` in the [Dispatch brows
 | `view` | Omit for a paged list. Connected products can offer `table` or `virtual` |
 | `size` | The ordinary list defaults to 25. Use `500` for the measurement below. Table uses 25 and long list uses 500 |
 
-1. Define [search validation and the request](../fixtures/dispatch/src/product/queue.tsx) with your own shareable fields. Invalid fields fall back individually. The draft stays in the form until **Apply filters** or Enter. Dispatch shares only numeric prefixes. Decide whether even identifiers are safe to share in your product. Keep private text out of navigation.
+1. Define [search validation and the request](../fixtures/dispatch/src/product/queue-search.ts) with your own shareable fields. Invalid fields fall back individually. The draft stays in the form until **Apply filters** or Enter. Dispatch shares only numeric prefixes. Decide whether even identifiers are safe to share in your product. Keep private text out of navigation.
 2. Derive [loader dependencies](../fixtures/dispatch/src/product/router.tsx) from the validated values. Pass the same request to `queueQuery` in the loader and the screen. Include it in both the query key and the typed GET. Preserve unrelated search and hash state when applying changes. A filter, sort or view change starts on page one. These actions and paging create history entries. Refresh leaves the URL alone.
 3. Filter authorized rows, order the entire result with a unique tie breaker, then slice. The [service](../fixtures/dispatch/tests/service/dispatch.ts) returns `available` before filters, `total` after filters and `items` for this page. [Decode](../fixtures/dispatch/src/product/orders.ts) the workspace, row identities, counts and page membership. Show an initial failure separately from an empty workspace, no matches or a temporary refresh failure with authorized rows. Retry reads the same page. Expiry or denial withdraws the data.
 4. Open an order, change its priority and use Back. A return to the same queue and principal focuses the original action when present. If the order has left this page, focus lands on the result count. A vanished page offers **Go to page** for the last available page. This explicit correction replaces the broken history entry. Numbered pages describe the latest result and can shift under concurrent edits. A product needing a fixed snapshot across pages must provide that service guarantee.
 
 ### Choose the presentation
 
-Begin with [the ordinary list](../fixtures/dispatch/src/product/queue-rows.tsx). Add only the imports you need in [queue-views.ts](../fixtures/dispatch/src/product/queue-views.ts). Keep the service, scoped query, controls and order links common. The product supplies columns, actions, page sizes, selection rules and the keyboard model.
+Begin with [the ordinary list](../fixtures/dispatch/src/product/queue-rows.tsx). Register the public view ID and page size in [queue-views.ts](../fixtures/dispatch/src/product/queue-views.ts) and its component in [queue-renderers.ts](../fixtures/dispatch/src/product/queue-renderers.ts). This lets the router start a correctly sized request before the renderer arrives. Keep the service, scoped query, controls and order links common. The product supplies columns, actions, page sizes, selection rules and the keyboard model.
 
 **Table** uses [native table markup](../fixtures/dispatch/src/product/queue-table.tsx). One sortable column and page-local checkboxes need no additional table library. Tab to **Sort by priority** and press Enter or Space to cycle ascending, descending and cleared. The header exposes `aria-sort`. The table displays service order directly. The selection count is announced through an output. Expand **Review selected orders** to inspect the workspace and numbers without moving focus. Navigation resets selection and refresh drops missing IDs. When a focused row vanishes on refresh, the surviving sort control is a return point. Review grants no new permission.
 
@@ -99,6 +99,8 @@ The [loopback service](../fixtures/dispatch/tests/service/operations.ts) checks 
 The browser allows recovery for five minutes from intent creation. The service uses a separate test clock, advanced only with `service.advance(ms)`. Its five minutes start at the first valid attempt, including a simulated loss before acceptance. It remembers expired keys and receipts until the scenario ends. A page reload loses the key and private draft. A service restart loses all records and ends the replay guarantee. A production adopter must supply its own retention, atomicity across workers and restart guarantees.
 
 Copy the displayed reference before leaving. After reload, open the same order as the same principal and paste it into **Receipt reference**. Dispatch checks the account, workspace, order and UUID before constructing a same-origin read. The service checks ownership again. The reference grants no access. Keep payloads and keys out of links and browser storage.
+
+Keep the status endpoint readable by both releases through the rollback window. The [cutover check](../fixtures/dispatch/tests/browser/release-visit.spec.ts) accepts a visit on A and reads the outcome on B. The second account can open the same order but cannot read the first account's receipt. If you have no reference and the original intent is gone, contact the operation owner before submitting anything else.
 
 [Tracking](../src/platform/track-receipt.ts) starts after acceptance or opening a receipt. Each watch allows up to three reads within ten seconds. A pending result specifies the next delay in `Retry-After` seconds. Stop tracking, leaving the view or losing authorization cancels the watch. An error or exhausted budget leaves a manual resume. Scheduling and decline are terminal. Neither creates a new visit. The fixture settles only when the test calls `service.settle(receipt, 'scheduled')` or `service.settle(receipt, 'declined')`. Replaying an accepted request returns its original receipt and leaves scheduling intact.
 

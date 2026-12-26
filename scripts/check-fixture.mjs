@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, rmSync } from 'node:fs';
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const name = process.argv[2];
@@ -54,4 +54,22 @@ for (const [command, ...args] of [
   ['vite', 'build'],
 ]) {
   execFileSync(resolve('node_modules/.bin', command), args, { cwd, stdio: 'inherit' });
+}
+
+// Keep A and its module inventory intact. B changes the deferred screen and document only.
+if (name === 'dispatch') {
+  const next = `${cwd}/.checks/release-b`;
+  for (const path of ['src', 'index.html', 'tsconfig.json', 'vite.config.ts']) {
+    cpSync(`${cwd}/${path}`, `${next}/${path}`, { recursive: true });
+  }
+  for (const [file, before, after] of [
+    ['index.html', 'Dispatch</title>', 'Dispatch (B)</title>'],
+    ['src/product/queue.tsx', "{t('Pending orders')}</h1>", "{t('Pending orders')} (B)</h1>"],
+  ]) {
+    const path = `${next}/${file}`;
+    const text = readFileSync(path, 'utf8');
+    if (text.split(before).length !== 2) throw new Error(`Expected one release marker in ${file}`);
+    writeFileSync(path, text.replace(before, after));
+  }
+  execFileSync(resolve('node_modules/.bin/vite'), ['build'], { cwd: next, stdio: 'inherit' });
 }
