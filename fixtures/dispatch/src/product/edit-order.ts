@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import type { FormProblem } from '../platform/form-problems';
-import { readApi } from '../platform/read-api';
+import { requestApi } from '../platform/request-api';
 import type { components } from './dispatch';
 import { client, type Order, order, orderFailure, problem, problemBody } from './orders';
 import { orderQueries } from './reads';
@@ -76,7 +76,7 @@ export async function saveOrder(
   const original = cache.getQueryCache().find(detail);
   // Closing an editor keeps the scope. A session transition or navigation retires it.
   const authorized = () => original && cache.getQueryCache().find(detail) === original;
-  const saved = await readApi(
+  const saved = await requestApi(
     signal =>
       client.PUT('/api/workspaces/{workspace}/orders/{number}', {
         signal,
@@ -94,7 +94,6 @@ export async function saveOrder(
     order(workspace, number).refine(next => next.version === version + 1 && matches(next, body)).parse,
     {
       timeoutMs: 10000,
-      signal: new AbortController().signal,
       problem: (status, data) => editProblem(status, data, body),
     },
   ).catch((error: unknown) => {

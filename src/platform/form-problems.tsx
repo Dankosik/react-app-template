@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 // Use stable control identities here, even if the form library uses positional paths.
 export type FormProblem = { control?: string; message: string };
 
-export function useFormProblems(correction: string, describe = (message: string) => message) {
+export function useFormProblems(fallbackSummary: string, describe = (message: string) => message) {
   const form = useRef<HTMLFormElement>(null);
   const summary = useRef<HTMLParagraphElement>(null);
   const id = useId();
@@ -39,7 +39,7 @@ export function useFormProblems(correction: string, describe = (message: string)
         {issues
           .filter(issue => !issue.control)
           .map(issue => describe(issue.message))
-          .join(' ') || correction}
+          .join(' ') || fallbackSummary}
       </p>
     ),
   };

@@ -15,13 +15,13 @@ function wait(ms: number, signal: AbortSignal) {
 // The caller owns the verified snapshot and reports the earliest next read in epoch ms.
 // A new budget never overrides pacing from a previous watch of the same receipt.
 export async function trackReceipt(
-  read: (signal: AbortSignal) => Promise<{ retryAt: number } | { terminal: true }>,
-  options: { signal: AbortSignal; timeoutMs: number; maxReads: number; notBefore?: number },
+  read: (signal: AbortSignal) => Promise<{ retryAtMs: number } | { terminal: true }>,
+  options: { signal: AbortSignal; timeoutMs: number; maxReads: number; notBeforeMs?: number },
 ) {
   const deadline = AbortSignal.timeout(options.timeoutMs);
   const signal = AbortSignal.any([options.signal, deadline]);
   const end = Date.now() + options.timeoutMs;
-  let next = options.notBefore ?? 0;
+  let next = options.notBeforeMs ?? 0;
   for (let count = 0; count < options.maxReads; count++) {
     signal.throwIfAborted();
     if (next >= end) break;
@@ -32,7 +32,7 @@ export async function trackReceipt(
     const result = await read(signal);
     signal.throwIfAborted();
     if ('terminal' in result) return 'terminal';
-    next = result.retryAt;
+    next = result.retryAtMs;
   }
   return 'paused';
 }

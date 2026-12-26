@@ -49,7 +49,7 @@ function Rooms() {
     client.removeQueries({ queryKey: ['availability'] });
     void client.resetQueries({ queryKey: session.queryKey });
   }
-  const hidden = useSessionEvents('rooms', reason => {
+  const { hidden } = useSessionEvents('rooms', reason => {
     if (reason === 'resume') void account.refetch();
     else check();
   });

@@ -1,8 +1,8 @@
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
-import { requestSession } from '../platform/browser-session';
+import { requestWithSession } from '../platform/browser-session';
 import { createIntent, type Outcome } from '../platform/intent';
-import { readApi } from '../platform/read-api';
+import { requestApi } from '../platform/request-api';
 import {
   availability,
   type Day,
@@ -20,14 +20,14 @@ export const session = queryOptions({
   staleTime: Infinity,
   retryOnMount: false,
   queryFn: ({ signal }) =>
-    requestSession('/api/membership', { method: 'GET', signal, timeoutMs }, (status, body) => {
+    requestWithSession('/api/membership', { method: 'GET', signal, timeoutMs }, (status, body) => {
       if (status !== 200) throw new Error();
       return membership.parse(body);
     }),
 });
 
 export function changeMembership(name: string | null) {
-  return requestSession(
+  return requestWithSession(
     '/api/membership',
     {
       method: 'POST',
@@ -48,7 +48,7 @@ export function schedule(member: string, day: Day) {
     refetchOnWindowFocus: false,
     retryOnMount: false,
     queryFn: async ({ signal }) => {
-      const result = await requestSession(
+      const result = await requestWithSession(
         `/api/availability?${new URLSearchParams(day)}`,
         {
           method: 'GET',
@@ -88,7 +88,7 @@ async function submit(
   signal: AbortSignal,
 ): Promise<Outcome<Reservation, Reason>> {
   try {
-    const receipt = await readApi<Reservation>(
+    const receipt = await requestApi<Reservation>(
       async signal => {
         const response = await fetch('/api/reservations', {
           method: 'POST',

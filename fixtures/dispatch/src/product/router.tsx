@@ -147,7 +147,7 @@ function Visit({ params }: { params: Target }) {
     setDenied(false);
     openVisit(client, params);
   }
-  const hidden = useSessionEvents(channel, reason => {
+  const { hidden } = useSessionEvents(channel, reason => {
     if (reason !== 'resume') delete returnFocus.current;
     if (reason === 'logout') discard();
     if (reason !== 'resume') setPending(false);

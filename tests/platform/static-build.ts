@@ -7,7 +7,7 @@ export function expectStaticBuild() {
   const modules = readFileSync(join(root, '.checks/modules.txt'), 'utf8').split('\n');
   expect(modules.some(id => id.endsWith('/src/main.tsx'))).toBe(true);
   const serviceModules =
-    /\/node_modules\/(openapi-fetch|@tanstack\/react-form)\/|\/src\/platform\/(read-api|browser-session|session-events|intent|track-receipt|form-problems)\.tsx?/;
+    /\/node_modules\/(openapi-fetch|@tanstack\/react-form)\/|\/src\/platform\/(request-api|browser-session|session-events|intent|track-receipt|form-problems)\.tsx?/;
   expect(modules.filter(id => serviceModules.test(id))).toEqual([]);
   const optional =
     /\/node_modules\/i18next\/|\/src\/platform\/(catalog|upload|download|event-stream|presence|diagnostics|recovery)\.ts/;

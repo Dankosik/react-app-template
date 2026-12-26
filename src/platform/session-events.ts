@@ -30,5 +30,5 @@ export function useSessionEvents(channel: string, recheck: (reason: 'login' | 'l
       window.removeEventListener('pageshow', restore);
     };
   }, [channel]);
-  return hidden;
+  return { hidden };
 }
