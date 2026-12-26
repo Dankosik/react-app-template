@@ -6,17 +6,18 @@ The repository starts a static React application with typed navigation, a shared
 
 The sample's local persistence is a product choice. [Minimal and Dispatch](development/contributing.md#run-a-single-product) exercise replacement builds and shared checks. Minimal has no backend. Dispatch demonstrates [typed HTTP, cookie sessions and scoped recovery](service-contracts.md) with synthetic accounts on loopback. Its optional [order editor and visit requests](service-contracts.md#edit-an-order) exercise conditional saves, validation, lost replies and bounded receipt tracking. The service keeps records for one test scenario. A production identity provider, durable storage and live connections remain outside this example.
 
+Dispatch also demonstrates [a shared, server-paged queue](service-contracts.md#open-a-shared-queue). Its ordinary list, optional semantic table and virtualized list share the route and scoped reads. The browser checks cover keyboard navigation, selection, failed pages and return after an edit.
+
 ## Planned work
 
 Each milestone below calls for working code, an adopter and a failure check. Selecting a capability in a particular product is optional. Its absence from Proofroom does not close the milestone. If an adopter needs a dedicated fixture, build it outside the default product and verify both connected and omitted cases.
 
 | Milestone | What to deliver | Evidence that matters |
 | --- | --- | --- |
-| Data-heavy screens | URL-driven pagination, accessible tables, complex fields and virtualized collections | Shared links restore the view and keyboard users can reach off-screen actions |
 | Independent adoption | A second application with different design, workflow and endpoint ownership | Replace all sample modules while reusing the same foundation and checks |
 | Additional capabilities | Localization, uploads and downloads, event streams and redacted diagnostics | Each capability works in its own scenario, handles interruption and disappears from an unconnected build |
 | Release recovery | Asset retention, old-tab recovery and performance evidence for real journeys | A version change preserves work and remains reversible |
 
-Use TanStack Table and Virtual as the first candidates for the corresponding complex interactions. Use Testing Library for isolated component contracts and MSW for network scenarios where they add coverage beyond the browser suite. Evaluate a separate client store when a product owns long-lived shared editing state.
+Consider TanStack Table if an adopter needs more complex column or row behavior. Use Testing Library for isolated component contracts and MSW for network scenarios where they add coverage beyond the browser suite. Evaluate a separate client store when a product owns long-lived shared editing state.
 
 The platform stays independent of Nilshift, Astro, a specific identity provider and any hosting vendor. See [architecture](architecture/README.md) for the selection rules.

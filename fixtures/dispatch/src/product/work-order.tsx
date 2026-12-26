@@ -61,9 +61,9 @@ export function WorkOrder({ principal, params, note, onEdit, onLoss, actions }: 
       )}
       {list.data && (
         <p>
-          {list.data.length === 0
+          {list.data.total === 0
             ? 'No orders in this workspace.'
-            : `Orders in workspace · ${list.data.length}`}
+            : `Orders in workspace · ${list.data.total}`}
         </p>
       )}
       {order.isError ? (

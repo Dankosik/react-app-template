@@ -78,6 +78,10 @@ test('only one writer can consume a version, and window problems address stable 
     const saved = await alex.get(south);
     expect(saved.headers.get('etag')).toBe('"2"');
     expect(await saved.json()).toEqual(edits[0]);
+    const queue = await alex.get('/api/workspaces/south/orders?priority=normal');
+    expect(await queue.json()).toEqual({ items: [], total: 0, available: 1 });
+    const urgent = await blair.get('/api/workspaces/south/orders?priority=urgent');
+    expect(await urgent.json()).toEqual({ items: edits, total: 1, available: 1 });
     expect((await blair.put(edit, '"2"')).status).toBe(200);
     expect(edits.map(order => order.version)).toEqual([2, 3]);
     expect(await (await alex.get(north)).json()).toMatchObject({ version: 1 });
