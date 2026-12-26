@@ -26,15 +26,42 @@ pnpm exec playwright test -c .fixtures/minimal
 
 The [copy script](../scripts/check-fixture.mjs) recreates `.fixtures/minimal/` with the platform, shared checks and configuration. It runs TypeScript, Vitest and Vite using the root installation. Playwright serves that copy's `dist/` through Caddy. Root `dist/` stays intact. For a failure check, move `.fixtures/minimal/src/main.tsx` aside and run `pnpm exec vite build .fixtures/minimal`. Expect a missing entry error. Repeat the two commands above to restore the copy.
 
-To try another product, copy `fixtures/minimal/` to `fixtures/<name>/`, replace its four inputs and run the same commands with the new name. Add the commands to `check:fixtures` and `test:fixtures` in `package.json` for CI. Remove those entries and the corresponding source and generated directories to retire it.
+To try another product, copy `fixtures/minimal/` to `fixtures/<name>/`, replace its four inputs and run the same commands with the new name. Run `pnpm exec biome check --error-on-warnings fixtures/<name>` on the source as well. The copy script skips linting. Add the build and browser commands to `check:fixtures` and `test:fixtures` in `package.json` for CI. Remove those entries and the corresponding source and generated directories to retire it.
 
 For a service-backed product, follow the [Dispatch adoption path](service-contracts.md#exercise-a-protected-read). Its [action imports](../fixtures/dispatch/src/product/actions.tsx) show where the product chooses its editing and visit capabilities. Compare the [editor alone](../fixtures/dispatch-edit/src/product/actions.tsx) and [ordinary reads with a local note](../fixtures/dispatch-readonly/src/product/actions.tsx). Each version uses the same order reader and sign-in flow. The [fixture checks](development/contributing.md#run-a-single-product) build and run all three.
 
-To omit a capability, remove its import, state and JSX together. Delete the unused feature source, including its CSS, tests and platform helpers. Remove `@tanstack/react-form` once the last complex editor is gone. Simple forms can keep native controls and React state, as in the [Proofroom editor](../src/product/editor.tsx). If retiring Dispatch, remove its controls, generation and drift scripts, fixture checks, the control copy logic in `scripts/check-fixture.mjs` and the generated file exclusion in `biome.json`. Drop `openapi-typescript` and `openapi-fetch` when no remaining product uses them. Proofroom and Minimal import none of this wiring.
+To omit a capability, remove its import, state and JSX together. Delete the unused feature source, including its CSS, tests and platform helpers. Remove `@tanstack/react-form` once the last complex editor is gone. Simple forms can keep native controls and React state. If retiring Dispatch, remove its controls, generation and drift scripts, fixture checks, the control copy logic in `scripts/check-fixture.mjs` and the generated file exclusion in `biome.json`. Drop `openapi-typescript` and `openapi-fetch` when no remaining product uses them. Proofroom and Minimal import none of this wiring.
 
 For [server-paged navigation](service-contracts.md#open-a-shared-queue), copy the route, scoped query and ordinary list pattern. Choose the fields that can safely travel in a link. The [read-only control](../fixtures/dispatch-readonly/src/product/queue-views.ts) uses just the ordinary list. The [editor control](../fixtures/dispatch-edit/src/product/queue-views.ts) adds the table. Remove either renderer by deleting its import and entry in [the full product](../fixtures/dispatch/src/product/queue-views.ts), its TSX, CSS and dedicated tests. Drop `@tanstack/react-virtual` when the last virtual view is gone. Update the build assertions to match and verify the ordinary route directly.
 
-For a standalone product, put the chosen inputs at the repository root. Remove any unused fixtures, their scripts and their CI steps. A counter like Minimal can drop `@base-ui/react`, `@fontsource-variable/dm-sans` and `lucide-react` once the gallery is gone. If no styles use Tailwind, remove its Vite plugin from `vite.config.ts` and drop `@tailwindcss/vite` and `tailwindcss`. Keep Zod for the JSON reader tests. Update the lockfile with pnpm and rerun the checks.
+## Verify a second service
+
+[Rooms](../fixtures/rooms/) has its own HTTP contract and needs no running Dispatch service. Run the following from the repository root.
+
+```sh
+pnpm exec biome check --error-on-warnings fixtures/rooms
+pnpm check:fixture rooms
+pnpm exec playwright test -c .fixtures/rooms
+```
+
+For a manual walkthrough, append `--debug -g 'competing member'` to the last command. Step through the first navigation to `/rooms/quay/2030-06-11` on the test's origin. Sign in as Ira and reserve Tern at 09:00 UTC. Select Heron at 11:00. In another browser context sign in as Mina and reserve that slot first. Ira's attempted move should keep the existing booking and the rejected selection. Choose Osprey at 14:00, reschedule and reload. The service allows one hour per member, building and date.
+
+To connect a different service, keep these parts with the product.
+
+1. Define the [wire values](../fixtures/rooms/src/product/contract.ts) independently of the browser controls. Decode the actual precision, scope and version returned by the service. Put only shareable inputs in the route. Include the signed-in member in the cache key.
+2. Start a [test service](../fixtures/rooms/tests/service/rooms.ts) on `127.0.0.1` port zero per scenario. Handle API requests there and forward static GETs with the browser's Accept header to the Playwright `baseURL`. Navigate to the service origin. Caddy alone returns 404 for API requests. Close the listener and connections in `finally`. Keep synthetic identities, fault switches and records in the test process. Disable tracing for authenticated journeys.
+3. Give [one intent](../fixtures/rooms/src/product/bookings.ts) the exact proposal and original revision. The receiver checks the caller, slot and revision and records its decision with the key atomically. Rooms returns a terminal decision, so it needs no receipt polling. A service that accepts work for later processing needs a [separate completion check](service-contracts.md#request-and-track-a-visit).
+4. In the [browser tests](../fixtures/rooms/tests/browser/rooms.spec.ts), interrupt the body after commit. Check the unknown state, then choose **Recover request**. Inspect the service for two attempts and one commit. A replay confirms the original decision. Read the current booking separately because another tab can already have moved it. If that read fails, retry the read alone.
+
+Rooms keeps a key in memory for up to five minutes from submission. Leaving the schedule or reloading discards it. Reopen the same day as the same member to check the current booking. The local service retains decisions until the scenario ends. A real service must define retention and enforce atomicity across workers and restarts.
+
+## Move to a standalone product
+
+Replace the root document, entry and product directory with the chosen inputs. Delete the Proofroom browser spec and copy the product tests alongside the platform and delivery checks. Run `pnpm check` and `pnpm test:browser` at the root. This also works while you retain the reference fixtures.
+
+Remove unused fixtures, their scripts and their CI steps. When retiring all examples, also remove the fixture copy script. Replace the sample walkthroughs and their source links in this guide, the service guide and contributing instructions with the product's own paths. Check `lychee --offline --include-fragments README.md AGENTS.md docs` after deleting the originals.
+
+A counter like Minimal can drop `@base-ui/react`, `@fontsource-variable/dm-sans` and `lucide-react` once the gallery is gone. If no styles use Tailwind, remove its Vite plugin from `vite.config.ts` and drop `@tailwindcss/vite` and `tailwindcss`. Keep Zod for the JSON reader tests. Update the lockfile with pnpm and rerun the checks.
 
 ## What to learn from the sample
 

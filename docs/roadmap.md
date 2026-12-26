@@ -8,13 +8,14 @@ The sample's local persistence is a product choice. [Minimal and Dispatch](devel
 
 Dispatch also demonstrates [a shared, server-paged queue](service-contracts.md#open-a-shared-queue). Its ordinary list, optional semantic table and virtualized list share the route and scoped reads. The browser checks cover keyboard navigation, selection, failed pages and return after an edit.
 
+[Rooms](building-an-app.md#verify-a-second-service) replaces the gallery with a keyboard-accessible booking table and an independent HTTP contract. It uses the same platform and delivery checks. The service adjudicates competing reservations and replays the original decision after a lost reply.
+
 ## Planned work
 
 Each milestone below calls for working code, an adopter and a failure check. Selecting a capability in a particular product is optional. Its absence from Proofroom does not close the milestone. If an adopter needs a dedicated fixture, build it outside the default product and verify both connected and omitted cases.
 
 | Milestone | What to deliver | Evidence that matters |
 | --- | --- | --- |
-| Independent adoption | A second application with different design, workflow and endpoint ownership | Replace all sample modules while reusing the same foundation and checks |
 | Additional capabilities | Localization, uploads and downloads, event streams and redacted diagnostics | Each capability works in its own scenario, handles interruption and disappears from an unconnected build |
 | Release recovery | Asset retention, old-tab recovery and performance evidence for real journeys | A version change preserves work and remains reversible |
 

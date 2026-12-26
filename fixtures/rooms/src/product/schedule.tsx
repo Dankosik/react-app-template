@@ -73,7 +73,8 @@ export function Schedule({ day, member, check }: Props) {
     } else if (outcome.kind === 'accepted') {
       setRecovery(undefined);
       select(null);
-      setNotice(`Reservation confirmed for ${outcome.receipt.room} at ${outcome.receipt.time} UTC.`);
+      // Another tab can reschedule between acceptance and replay. Only the read owns the current slot.
+      setNotice(recovery ? 'Original request confirmed.' : 'Reservation confirmed.');
     } else if (outcome.kind === 'blocked') {
       if (outcome.reason === 'session') return check();
       setRecovery(undefined);

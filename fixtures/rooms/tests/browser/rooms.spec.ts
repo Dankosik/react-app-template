@@ -107,6 +107,33 @@ test('one committed reservation despite an interrupted reply and explicit replay
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
 });
 
+test('recovering an earlier receipt does not present it as the current booking', async ({
+  page,
+  context,
+  rooms,
+}) => {
+  await open(page, rooms, 'Ira');
+  rooms.loseNextReply = true;
+  await slot(page, 'Tern at 09:00').check();
+  await button(page, 'Reserve').click();
+  await expect(page.getByRole('status')).toContainText('Outcome unknown');
+
+  const other = await context.newPage();
+  await other.goto(rooms.origin + link);
+  await expect(other.getByText('Your booking · Tern at 09:00 UTC')).toBeVisible();
+  await slot(other, 'Heron at 14:00').check();
+  await button(other, 'Reschedule').click();
+  await expect(other.getByText('Your booking · Heron at 14:00 UTC')).toBeVisible();
+  await other.close();
+
+  await button(page, 'Recover request').click();
+  await expect(page.getByText('Your booking · Heron at 14:00 UTC')).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Original request confirmed.');
+  expect(rooms.attempts.map(row => row.replay)).toEqual([false, false, true]);
+  expect(rooms.commits).toHaveLength(2);
+  expect(rooms.records).toMatchObject([{ member: 'Ira', room: 'Heron', time: '14:00', revision: 2 }]);
+});
+
 test('competing member wins the slot, losing member keeps the original and can move', async ({
   page,
   browser,
