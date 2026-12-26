@@ -1,18 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useEffectEvent } from 'react';
-import { orderFailure } from './orders';
+import { type ReactNode, useEffect, useEffectEvent } from 'react';
+import { type Order, orderFailure } from './orders';
 import { type Address, orderQueries } from './reads';
 import type { Principal } from './session';
+
+export type OrderActions = {
+  order: Order;
+  principal: Principal;
+  onLoss: (reason: 'expired' | 'denied') => void;
+};
 
 type Props = {
   principal: Principal;
   params: Address;
   note: string;
   onEdit: (text: string) => void;
-  onLoss: (reason: 'expired' | 'denied') => void;
+  onLoss: OrderActions['onLoss'];
+  actions: (props: OrderActions) => ReactNode;
 };
 
-export function WorkOrder({ principal, params, note, onEdit, onLoss }: Props) {
+export function WorkOrder({ principal, params, note, onEdit, onLoss, actions }: Props) {
   const queries = orderQueries(principal, params);
   const order = useQuery(queries.detail);
   const list = useQuery(queries.collection);
@@ -49,6 +56,7 @@ export function WorkOrder({ principal, params, note, onEdit, onLoss }: Props) {
             onChange={event => onEdit(event.target.value)}
           />
           <small>Only in this tab. Leaving this order, reloading or signing out clears the note.</small>
+          {actions({ order: order.data, principal, onLoss })}
         </>
       )}
       {list.data && (

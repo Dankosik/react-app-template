@@ -19,12 +19,13 @@
     "generate:dispatch": "openapi-typescript fixtures/dispatch/tests/service/openapi.yaml -o fixtures/dispatch/src/product/dispatch.d.ts",
     "check:dispatch": "pnpm generate:dispatch --check",
     "check:fixture": "node scripts/check-fixture.mjs",
-    "check:fixtures": "pnpm check:dispatch && pnpm check:fixture minimal && pnpm check:fixture dispatch",
-    "test:fixtures": "playwright test -c .fixtures/minimal && playwright test -c .fixtures/dispatch"
+    "check:fixtures": "pnpm check:dispatch && pnpm check:fixture minimal && pnpm check:fixture dispatch && pnpm check:fixture dispatch-readonly && pnpm check:fixture dispatch-edit",
+    "test:fixtures": "playwright test -c .fixtures/minimal && playwright test -c .fixtures/dispatch && playwright test -c .fixtures/dispatch-readonly && playwright test -c .fixtures/dispatch-edit"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
     "@fontsource-variable/dm-sans": "5.3.1",
+    "@tanstack/react-form": "1.33.6",
     "@tanstack/react-query": "5.108.9",
     "@tanstack/react-router": "1.172.1",
     "lucide-react": "1.96.0",

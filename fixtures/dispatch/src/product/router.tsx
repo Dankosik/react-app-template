@@ -2,6 +2,7 @@ import { type QueryClient, type UseQueryResult, useQuery } from '@tanstack/react
 import { createRootRouteWithContext, createRoute, createRouter, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { announceSessionChange, useSessionEvents } from '../platform/session-events';
+import { useActions } from './actions';
 import { address, openOrder, retireOrders } from './reads';
 import { login, logout, type Principal, type Session, sessionQuery } from './session';
 import { WorkOrder } from './work-order';
@@ -37,7 +38,6 @@ const detail = createRoute({
 
 const channel = 'dispatch-session';
 const names = { alex: 'Alex', blair: 'Blair' };
-type Draft = { owner: Principal; text: string };
 
 function OrderRoute() {
   const { workspace, number } = detail.useParams();
@@ -48,7 +48,13 @@ function OrderRoute() {
 function Visit({ session }: { session: UseQueryResult<Session | null> }) {
   const { client } = detail.useRouteContext();
   const params = detail.useParams();
-  const [draft, setDraft] = useState<Draft>();
+  const [owner, setOwner] = useState<Principal>();
+  const [note, setNote] = useState('');
+  const actions = useActions();
+  function discard() {
+    setNote('');
+    actions.clear();
+  }
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
   const [denied, setDenied] = useState(false);
@@ -57,13 +63,17 @@ function Visit({ session }: { session: UseQueryResult<Session | null> }) {
     openOrder(client, params);
   }
   const hidden = useSessionEvents(channel, reason => {
-    if (reason === 'logout') setDraft(undefined);
+    if (reason === 'logout') discard();
     if (reason !== 'resume') setPending(false);
     setFailure('');
     check();
   });
   const principal = session.data?.principal;
-  if (principal && draft && draft.owner !== principal) setDraft(undefined);
+  // Keep the previous owner through expiry. Only an authorized detail can render its drafts.
+  if (principal && owner !== principal) {
+    setOwner(principal);
+    discard();
+  }
 
   async function changeSession(target: Principal | null) {
     setPending(true);
@@ -74,7 +84,7 @@ function Visit({ session }: { session: UseQueryResult<Session | null> }) {
         await login(target);
       } else if (principal) {
         await logout(principal);
-        setDraft(undefined);
+        discard();
       }
       // The active route in every tab performs its own lookup, including this one.
       announceSessionChange(channel, target ? 'login' : 'logout');
@@ -156,14 +166,15 @@ function Visit({ session }: { session: UseQueryResult<Session | null> }) {
           key={principal}
           params={params}
           principal={principal}
-          note={draft?.owner === principal ? draft.text : ''}
-          onEdit={text => setDraft({ owner: principal, text })}
+          note={note}
+          onEdit={setNote}
+          actions={actions.render}
           onLoss={reason => {
             retireOrders(client);
             if (reason === 'expired') {
               client.setQueryData(sessionQuery.queryKey, null);
             } else {
-              setDraft(undefined);
+              discard();
               setDenied(true);
             }
           }}

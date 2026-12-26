@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
+import { expectActions } from './build';
 import { hold, north, south, test } from './fixture';
 
 test.use({ trace: 'off' });
@@ -11,10 +10,7 @@ async function enter(page: Page, url: string) {
 }
 
 test('public landing works with no session or service requests', async ({ page, service }) => {
-  const modules = readFileSync(join(import.meta.dirname, '../../.checks/modules.txt'), 'utf8');
-  for (const name of ['openapi-fetch', 'browser-session.ts', 'read-api.ts', 'session-events.ts']) {
-    expect(modules).toContain(name);
-  }
+  expectActions({ edit: true, visits: true });
   await page.goto(service.origin);
   await expect(page.getByRole('heading', { name: 'Dispatch' })).toBeVisible();
   expect(service.requests).toEqual([]);

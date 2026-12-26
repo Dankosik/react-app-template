@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Dispatch
   description: Synthetic browser sessions and protected work orders for loopback tests.
-  version: 2.0.0
+  version: 3.0.0
   license:
     name: MIT
     identifier: MIT
@@ -101,11 +101,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Principal'
         - $ref: '#/components/parameters/Workspace'
-        - name: number
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/OrderNumber'
+        - $ref: '#/components/parameters/Number'
       responses:
         '200':
           description: Work order
@@ -113,6 +109,165 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    put:
+      operationId: editOrder
+      summary: Replace the editable fields of the specified order version
+      parameters:
+        - $ref: '#/components/parameters/Principal'
+        - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/Number'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CSRF'
+        - name: If-Match
+          in: header
+          required: true
+          description: The quoted positive integer version returned by the order read.
+          schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditOrder'
+      responses:
+        '200':
+          description: Saved order with an incremented version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          description: The resource has changed. Read the current order before reconciling.
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                required: [status, code, title]
+                properties:
+                  status: { const: 412 }
+                  code: { const: stale_version }
+                  title: { type: string }
+        '422':
+          description: No edit committed. Unrecognized fields apply to the form.
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                required: [status, code, title, issues]
+                properties:
+                  status: { const: 422 }
+                  code: { const: validation }
+                  title: { type: string }
+                  issues:
+                    type: array
+                    minItems: 1
+                    items:
+                      $ref: '#/components/schemas/FieldIssue'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/workspaces/{workspace}/orders/{number}/visits:
+    post:
+      operationId: requestVisit
+      summary: Accept a visit and return its original scheduling receipt
+      description: |
+        For five minutes of service clock time from the first valid attempt, send
+        the identical key and note to this order as the same principal to recover
+        a lost reply. Authorization is checked on each attempt. A concurrent
+        duplicate may still be in progress. This guarantee ends on service restart.
+      parameters:
+        - $ref: '#/components/parameters/Principal'
+        - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/Number'
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CSRF'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitRequest'
+      responses:
+        '202':
+          description: Accepted for scheduling. Read the receipt for the current result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitReceipt'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: No new acceptance. The outcome of the original request may remain unknown.
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                required: [status, code, title]
+                properties:
+                  status: { const: 409 }
+                  code: { type: string, enum: [mismatch, in_progress, unsupported] }
+                  title: { type: string }
+        '410':
+          description: Replay expired. No replacement created.
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                required: [status, code, title]
+                properties:
+                  status: { const: 410 }
+                  code: { const: expired }
+                  title: { type: string }
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/workspaces/{workspace}/orders/{number}/visits/{receipt}:
+    get:
+      operationId: getVisit
+      summary: Read the current scheduling decision as the requesting principal
+      parameters:
+        - $ref: '#/components/parameters/Principal'
+        - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/Number'
+        - name: receipt
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Current decision
+          headers:
+            Retry-After:
+              description: Minimum delay in seconds before checking a pending visit again.
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitStatus'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -153,6 +308,12 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Workspace'
+    Number:
+      name: number
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/OrderNumber'
   schemas:
     Principal:
       type: string
@@ -163,21 +324,76 @@ components:
     OrderNumber:
       type: string
       pattern: '^[1-9][0-9]*$'
-    Order:
+    ContactWindow:
       type: object
-      required: [workspace, number, title, location]
+      additionalProperties: false
+      description: Local times on one day. Start must be at or after 08:00 and precede end.
+      required: [id, start, end]
+      properties:
+        id: { type: string, minLength: 1, description: Stable identifier unique within the order. }
+        start: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        end: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+    EditOrder:
+      type: object
+      required: [title, priority, windows]
+      properties:
+        title: { type: string, minLength: 1, pattern: '\S' }
+        priority: { type: string, enum: [normal, urgent] }
+        windows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactWindow'
+    Order:
+      allOf:
+        - $ref: '#/components/schemas/EditOrder'
+      type: object
+      required: [workspace, number, location, version]
       properties:
         workspace:
           $ref: '#/components/schemas/Workspace'
         number:
           $ref: '#/components/schemas/OrderNumber'
-        title:
-          type: string
-          minLength: 1
+        version: { type: integer, minimum: 1 }
         location:
           type: string
           minLength: 1
+    FieldIssue:
+      type: object
+      required: [field, message]
+      properties:
+        field: { type: string }
+        row: { type: string, description: Contact window ID for a row field. }
+        message: { type: string }
+    VisitRequest:
+      type: object
+      additionalProperties: false
+      required: [note]
+      properties:
+        note: { type: string }
+    VisitReceipt:
+      type: object
+      required: [receipt]
+      properties:
+        receipt: { type: string, format: uuid }
+    VisitStatus:
+      allOf:
+        - $ref: '#/components/schemas/VisitReceipt'
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [pending, scheduled, declined] }
   responses:
+    Invalid:
+      description: Invalid request body or missing or malformed operation header
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [status, code, title]
+            properties:
+              status: { const: 400 }
+              code: { const: invalid_request }
+              title: { type: string }
     Session:
       description: Current account
       content:

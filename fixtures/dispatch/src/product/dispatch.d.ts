@@ -98,6 +98,47 @@ export interface paths {
         };
         /** Read a work order by its workspace and local number */
         get: operations["getOrder"];
+        /** Replace the editable fields of the specified order version */
+        put: operations["editOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace}/orders/{number}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a visit and return its original scheduling receipt
+         * @description For five minutes of service clock time from the first valid attempt, send
+         *     the identical key and note to this order as the same principal to recover
+         *     a lost reply. Authorization is checked on each attempt. A concurrent
+         *     duplicate may still be in progress. This guarantee ends on service restart.
+         */
+        post: operations["requestVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace}/orders/{number}/visits/{receipt}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the current scheduling decision as the requesting principal */
+        get: operations["getVisit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -114,14 +155,59 @@ export interface components {
         Principal: "alex" | "blair";
         Workspace: string;
         OrderNumber: string;
+        /** @description Local times on one day. Start must be at or after 08:00 and precede end. */
+        ContactWindow: {
+            /** @description Stable identifier unique within the order. */
+            id: string;
+            start: string;
+            end: string;
+        };
+        EditOrder: {
+            title: string;
+            /** @enum {string} */
+            priority: "normal" | "urgent";
+            windows: components["schemas"]["ContactWindow"][];
+        };
         Order: {
             workspace: components["schemas"]["Workspace"];
             number: components["schemas"]["OrderNumber"];
-            title: string;
+            version: number;
             location: string;
+        } & components["schemas"]["EditOrder"];
+        FieldIssue: {
+            field: string;
+            /** @description Contact window ID for a row field. */
+            row?: string;
+            message: string;
         };
+        VisitRequest: {
+            note: string;
+        };
+        VisitReceipt: {
+            /** Format: uuid */
+            receipt: string;
+        };
+        VisitStatus: {
+            /** @enum {string} */
+            state: "pending" | "scheduled" | "declined";
+        } & components["schemas"]["VisitReceipt"];
     };
     responses: {
+        /** @description Invalid request body or missing or malformed operation header */
+        Invalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": {
+                    /** @constant */
+                    status: 400;
+                    /** @constant */
+                    code: "invalid_request";
+                    title: string;
+                };
+            };
+        };
         /** @description Current account */
         Session: {
             headers: {
@@ -202,6 +288,7 @@ export interface components {
         /** @description Custom header required on unsafe requests. Cross-origin requests are never granted CORS access. */
         CSRF: "1";
         Workspace: components["schemas"]["Workspace"];
+        Number: components["schemas"]["OrderNumber"];
     };
     requestBodies: never;
     headers: never;
@@ -333,7 +420,7 @@ export interface operations {
             };
             path: {
                 workspace: components["parameters"]["Workspace"];
-                number: components["schemas"]["OrderNumber"];
+                number: components["parameters"]["Number"];
             };
             cookie?: never;
         };
@@ -346,6 +433,181 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Order"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    editOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Synthetic login choice. On protected requests this must match the cookie owner. */
+                "X-Principal": components["parameters"]["Principal"];
+                /** @description Browser-supplied origin must match the service origin. */
+                Origin: components["parameters"]["Origin"];
+                /** @description Custom header required on unsafe requests. Cross-origin requests are never granted CORS access. */
+                "X-CSRF": components["parameters"]["CSRF"];
+                /** @description The quoted positive integer version returned by the order read. */
+                "If-Match": string;
+            };
+            path: {
+                workspace: components["parameters"]["Workspace"];
+                number: components["parameters"]["Number"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditOrder"];
+            };
+        };
+        responses: {
+            /** @description Saved order with an incremented version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["Invalid"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The resource has changed. Read the current order before reconciling. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status: 412;
+                        /** @constant */
+                        code: "stale_version";
+                        title: string;
+                    };
+                };
+            };
+            /** @description No edit committed. Unrecognized fields apply to the form. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status: 422;
+                        /** @constant */
+                        code: "validation";
+                        title: string;
+                        issues: components["schemas"]["FieldIssue"][];
+                    };
+                };
+            };
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    requestVisit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Synthetic login choice. On protected requests this must match the cookie owner. */
+                "X-Principal": components["parameters"]["Principal"];
+                /** @description Browser-supplied origin must match the service origin. */
+                Origin: components["parameters"]["Origin"];
+                /** @description Custom header required on unsafe requests. Cross-origin requests are never granted CORS access. */
+                "X-CSRF": components["parameters"]["CSRF"];
+                "Idempotency-Key": string;
+            };
+            path: {
+                workspace: components["parameters"]["Workspace"];
+                number: components["parameters"]["Number"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisitRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted for scheduling. Read the receipt for the current result. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitReceipt"];
+                };
+            };
+            400: components["responses"]["Invalid"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description No new acceptance. The outcome of the original request may remain unknown. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status: 409;
+                        /** @enum {string} */
+                        code: "mismatch" | "in_progress" | "unsupported";
+                        title: string;
+                    };
+                };
+            };
+            /** @description Replay expired. No replacement created. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status: 410;
+                        /** @constant */
+                        code: "expired";
+                        title: string;
+                    };
+                };
+            };
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getVisit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Synthetic login choice. On protected requests this must match the cookie owner. */
+                "X-Principal": components["parameters"]["Principal"];
+            };
+            path: {
+                workspace: components["parameters"]["Workspace"];
+                number: components["parameters"]["Number"];
+                receipt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current decision */
+            200: {
+                headers: {
+                    /** @description Minimum delay in seconds before checking a pending visit again. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitStatus"];
                 };
             };
             401: components["responses"]["Unauthenticated"];

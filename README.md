@@ -17,7 +17,7 @@ Open the URL Vite prints. The sample, **Proofroom**, lets a reviewer filter prin
 
 For a built copy run `pnpm build` followed by `pnpm serve`. The reference server listens on loopback port 8080 by default.
 
-Two independent [replacement builds](docs/development/contributing.md#run-a-single-product) exercise the same foundation. Minimal counts keyboard actions at `/session`. [Dispatch](docs/service-contracts.md) opens a protected work order through a generated client and exercises session recovery against disposable loopback HTTP. Both live under `fixtures/` and have their own documents, source and browser journeys.
+Two independent [replacement builds](docs/development/contributing.md#run-a-single-product) exercise the same foundation. Minimal counts keyboard actions at `/session`. [Dispatch](docs/service-contracts.md) opens a protected work order, resolves concurrent edits and follows a site visit from acceptance to scheduling through a disposable loopback service. Both live under `fixtures/` and have their own documents, source and browser journeys.
 
 ## Make it yours
 

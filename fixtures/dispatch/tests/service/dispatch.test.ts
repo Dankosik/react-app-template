@@ -6,7 +6,15 @@ const north = '/api/workspaces/north/orders';
 
 test('collection and detail use workspace-local numbers', () =>
   withDispatch(async ({ origin }) => {
-    const south = { workspace: 'south', number: '42', title: 'Replace pump seal', location: 'Station 12' };
+    const south = {
+      workspace: 'south',
+      number: '42',
+      title: 'Replace pump seal',
+      location: 'Station 12',
+      version: 1,
+      priority: 'normal',
+      windows: [{ id: 'first', start: '09:00', end: '10:00' }],
+    };
     const headers = await signIn(origin);
     const list = await fetch(origin + collection, { headers });
     expect(list.status).toBe(200);

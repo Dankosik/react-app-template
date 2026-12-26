@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ApiReadError, readApi } from '../platform/read-api';
 import type { components, operations, paths } from './dispatch';
 
-const client = createClient<paths>({
+export const client = createClient<paths>({
   headers: { Accept: 'application/json, application/problem+json' },
   cache: 'no-store',
   redirect: 'error',
@@ -12,12 +12,20 @@ const client = createClient<paths>({
 export type Order = components['schemas']['Order'];
 type Options = { signal: AbortSignal; principal: components['schemas']['Principal']; baseUrl?: string };
 
-function order(workspace: string, number?: string) {
+const minute = z.iso.time({ precision: -1 });
+const contactWindow = z
+  .object({ id: z.string().min(1), start: minute, end: minute })
+  .refine(({ start, end }) => start < end);
+
+export function order(workspace: string, number?: string) {
   return z.object({
     workspace: z.literal(workspace),
     number: number === undefined ? z.string().regex(/^[1-9][0-9]*$/) : z.literal(number),
-    title: z.string().min(1),
+    title: z.string().regex(/\S/),
     location: z.string().min(1),
+    version: z.int().positive(),
+    priority: z.enum(['normal', 'urgent']),
+    windows: contactWindow.array().refine(rows => new Set(rows.map(row => row.id)).size === rows.length),
   });
 }
 
@@ -30,7 +38,7 @@ const problems = {
 } as const satisfies {
   [Status in Exclude<keyof Responses, 200>]: Responses[Status]['content']['application/problem+json']['code'];
 };
-const problemBody = z.object({ status: z.number(), code: z.string(), title: z.string() });
+export const problemBody = z.object({ status: z.number(), code: z.string(), title: z.string() });
 
 class OrderProblem extends Error {
   constructor(readonly code: (typeof problems)[keyof typeof problems]) {
@@ -38,7 +46,7 @@ class OrderProblem extends Error {
   }
 }
 
-function problem(status: number, body: unknown) {
+export function problem(status: number, body: unknown) {
   const parsed = problemBody.safeParse(body);
   if (!parsed.success || parsed.data.status !== status) return;
   for (const [httpStatus, code] of Object.entries(problems)) {
