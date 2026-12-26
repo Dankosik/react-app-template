@@ -20,7 +20,9 @@ pnpm test:browser
 pnpm test:container
 ```
 
-On a machine with browser dependencies already installed, `pnpm exec playwright install chromium` is sufficient. Docker is needed for the final command. Browser checks use a loopback port and start their own server. Run the native and container stages sequentially. Both exercise the last build, so rebuild after source changes.
+On a machine with browser dependencies already installed, `pnpm exec playwright install chromium` is sufficient. Docker is needed for the final command. Both browser commands exercise the last build, so rebuild after source changes.
+
+Separate worktrees can run browser checks concurrently. Caddy or Docker assigns a fresh loopback port and Playwright passes that address to the browser workers. The [container check](../../scripts/test-container.sh) maps the host port to 8080 and removes its own container and image tag on exit. Keep suites sequential within one worktree because each run replaces its `test-results/`.
 
 ## Run a single product
 
@@ -38,7 +40,7 @@ For a single [integration](../building-an-app.md#choose-dispatch-integrations), 
 
 To prove the omission check, copy `fixtures/dispatch-controls/download.tsx` over `.fixtures/dispatch-basic/src/product/integrations.tsx`. Run `pnpm exec vite build .fixtures/dispatch-basic` and `pnpm exec playwright test -c .fixtures/dispatch-basic control.spec.ts`. Expect the download module check to fail. Restore the copy with `pnpm check:fixture dispatch-basic`.
 
-Run commands from the repository root. The fixture commands rebuild disposable copies from [tracked inputs](../building-an-app.md) and share the root installation. Edit `fixtures/`, never `.fixtures/`. A failed run can be retried by rebuilding just that copy. The two plural commands run all fixture builds and browser suites respectively. Keep the browser suites sequential because each starts Caddy on loopback port 4387. [Dispatch](../service-contracts.md) and [Rooms](../building-an-app.md#verify-a-second-service) each start their own loopback service during tests. The container receives just the default output and the reference Caddy configuration.
+Run commands from the repository root. The fixture commands rebuild disposable copies from [tracked inputs](../building-an-app.md) and share the root installation. Edit `fixtures/`, never `.fixtures/`. A failed run can be retried by rebuilding just that copy. The two plural commands run all fixture builds and browser suites respectively. [Dispatch](../service-contracts.md) and [Rooms](../building-an-app.md#verify-a-second-service) each start their own loopback service during tests. The container receives just the default output and the reference Caddy configuration.
 
 The read-only and editor controls replace `actions.tsx`, `queue-views.ts` and `queue-renderers.ts` in the product and supply their own browser journeys. Both keep the ordinary queue. The editor control includes the table, and the full product also includes the virtual list. They share the HTTP service, build settings and test helpers. [Artifact assertions](../../fixtures/dispatch/tests/browser/build.ts) cover the module list and emitted scripts, styles and assets. For a negative control, add a visible `.queue-table` rule to `.fixtures/dispatch-readonly/src/product/theme.css`, run `pnpm exec vite build .fixtures/dispatch-readonly` and rerun its browser checks. Expect the CSS assertion to fail. Rebuild that copy from the table to restore it.
 

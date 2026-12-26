@@ -16,7 +16,7 @@
     "test": "vitest run",
     "check": "biome check --error-on-warnings && pnpm typecheck && pnpm test && pnpm build",
     "test:browser": "playwright test",
-    "test:container": "docker build -f deploy/Dockerfile -t react-app-template:check . && CONTAINER_TEST=1 playwright test",
+    "test:container": "CONTAINER_TEST=1 playwright test",
     "generate:dispatch": "openapi-typescript fixtures/dispatch/tests/service/openapi.yaml -o fixtures/dispatch/src/product/dispatch.d.ts",
     "check:dispatch": "pnpm generate:dispatch --check",
     "check:fixture": "node scripts/check-fixture.mjs",
