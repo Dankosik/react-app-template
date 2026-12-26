@@ -10,7 +10,13 @@ async function enter(page: Page, url: string) {
 }
 
 test('public landing works with no session or service requests', async ({ page, service }) => {
-  expectDispatch({ edit: true, visits: true, table: true, virtual: true });
+  expectDispatch({
+    edit: true,
+    visits: true,
+    table: true,
+    virtual: true,
+    connected: ['locale', 'upload', 'download', 'stream', 'presence', 'diagnostics'],
+  });
   await page.goto(service.origin);
   await expect(page.getByRole('heading', { name: 'Dispatch' })).toBeVisible();
   expect(service.requests).toEqual([]);
@@ -97,7 +103,7 @@ test('direct link, reload and workspace navigation read the correct order', asyn
   await expect(page.getByText('Location · Station 12')).toBeVisible();
   await page.goBack();
   await expect(heading).toHaveText('Check dock lights');
-  await expect(page.getByText('Orders in workspace · 1001')).toBeVisible();
+  await expect(page.getByText('Orders in workspace · 1,001')).toBeVisible();
   expect(service.requests.filter(path => path.endsWith('/42'))).toEqual(
     [north, north, south, north].map(path => `GET /api${path}`),
   );

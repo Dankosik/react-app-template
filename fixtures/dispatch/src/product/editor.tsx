@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from 'react';
 import { useFormProblems } from '../platform/form-problems';
 import { Conflict, type Edit, EditProblem, matches, saveOrder, validate } from './edit-order';
+import { useLocale } from './locale';
 import { orderFailure } from './orders';
 import { orderQueries } from './reads';
 import type { OrderActions } from './work-order';
@@ -21,6 +22,7 @@ type Props = OrderActions & {
 };
 
 export function Editor({ state, setState, ...props }: Props) {
+  const { t } = useLocale();
   const [notice, setNotice] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
@@ -38,9 +40,9 @@ export function Editor({ state, setState, ...props }: Props) {
   return (
     <div className="order-editor">
       <button type="button" ref={trigger} hidden={!!state} onClick={open}>
-        Edit order
+        {t('Edit order')}
       </button>
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{t(notice)}</p>}
       {state && (
         <OrderForm
           {...props}
@@ -57,6 +59,24 @@ export function Editor({ state, setState, ...props }: Props) {
   );
 }
 
+function ExampleFee() {
+  const { t, locale } = useLocale();
+  const instant = '2030-01-31T23:30:00Z';
+  const cents = 123456;
+  const date = new Intl.DateTimeFormat(locale, {
+    timeZone: 'Europe/Berlin',
+    dateStyle: 'long',
+    timeStyle: 'short',
+  });
+  const fee = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' });
+  return (
+    <p>
+      {t('Example fee')} · {fee.format(cents / 100)} ·{' '}
+      <time dateTime={instant}>{date.format(new Date(instant))}</time> ({t('Berlin time')})
+    </p>
+  );
+}
+
 function OrderForm({
   order,
   principal,
@@ -68,8 +88,9 @@ function OrderForm({
   state: EditorState;
   close: (message: string) => void;
 }) {
+  const { t } = useLocale();
   const cache = useQueryClient();
-  const problems = useFormProblems('Check the highlighted fields.');
+  const problems = useFormProblems(t('Check the highlighted fields.'), t);
   const [pending, setPending] = useState(false);
   const [checked, setChecked] = useState<number>();
   const [checking, setChecking] = useState(false);
@@ -98,9 +119,9 @@ function OrderForm({
 
   function discard() {
     if (pending) {
-      if (window.confirm('Close this draft? The save can still take effect.'))
+      if (window.confirm(t('Close this draft? The save can still take effect.')))
         close('Closed during save. Refresh to check the order.');
-    } else if (!state.dirty || window.confirm('Discard this draft?')) {
+    } else if (!state.dirty || window.confirm(t('Discard this draft?'))) {
       close('');
     }
   }
@@ -162,7 +183,7 @@ function OrderForm({
       ref={problems.form}
       autoComplete="off"
       noValidate
-      aria-label="Edit work order"
+      aria-label={t('Edit work order')}
       onKeyDown={event => {
         if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
           event.preventDefault();
@@ -175,15 +196,16 @@ function OrderForm({
       }}
     >
       <h2>
-        {review ? 'Submitted draft' : 'Edit order'} · Version {state.version}
+        {t(review ? 'Submitted draft' : 'Edit order')} · {t('Version')} {state.version}
       </h2>
-      <p>Leaving this order, reloading or signing out clears your draft.</p>
+      <p>{t('Leaving this order, reloading or signing out clears your draft.')}</p>
+      <ExampleFee />
       {problems.summary}
       <fieldset disabled={pending || !!review}>
         <form.Field name="title">
           {field => (
             <label>
-              Title
+              {t('Title')}
               <input
                 name="title"
                 value={field.state.value}
@@ -200,15 +222,15 @@ function OrderForm({
         <form.Field name="priority">
           {field => (
             <label>
-              Priority
+              {t('Priority')}
               <select
                 value={field.state.value}
                 onChange={event =>
                   field.handleChange(event.currentTarget.value === 'urgent' ? 'urgent' : 'normal')
                 }
               >
-                <option value="normal">Normal</option>
-                <option value="urgent">Urgent</option>
+                <option value="normal">{t('Normal')}</option>
+                <option value="urgent">{t('Urgent')}</option>
               </select>
             </label>
           )}
@@ -227,7 +249,9 @@ function OrderForm({
                   }
                   return (
                     <fieldset key={id}>
-                      <legend>Contact window {index + 1}</legend>
+                      <legend>
+                        {t('Contact window')} {index + 1}
+                      </legend>
                       <div className="actions">
                         {(['start', 'end'] as const).map(time => {
                           const name = `${time}/${id}`;
@@ -237,7 +261,7 @@ function OrderForm({
                               {field => (
                                 <div>
                                   <label>
-                                    {time === 'start' ? 'Start' : 'End'}
+                                    {t(time === 'start' ? 'Start' : 'End')}
                                     <input
                                       name={name}
                                       type="time"
@@ -264,12 +288,12 @@ function OrderForm({
                       <div className="actions">
                         {index > 0 && (
                           <button type="button" onClick={() => move(index - 1)}>
-                            Move up
+                            {t('Move up')}
                           </button>
                         )}
                         {index < rows.length - 1 && (
                           <button type="button" onClick={() => move(index + 1)}>
-                            Move down
+                            {t('Move down')}
                           </button>
                         )}
                         <button
@@ -281,7 +305,7 @@ function OrderForm({
                             void windows.removeValue(index);
                           }}
                         >
-                          Remove
+                          {t('Remove')}
                         </button>
                       </div>
                     </fieldset>
@@ -296,41 +320,47 @@ function OrderForm({
                     windows.pushValue({ id, start: '', end: '' });
                   }}
                 >
-                  Add window
+                  {t('Add window')}
                 </button>
               </>
             );
           }}
         </form.Field>
       </fieldset>
-      {pending && <p role="status">Saving order…</p>}
+      {pending && <p role="status">{t('Saving order…')}</p>}
       {review && (
         <>
           <p role="alert">
-            {review === 'conflict'
-              ? 'Another edit changed this order.'
-              : 'Save unconfirmed. Compare the order before deciding what to do.'}
+            {t(
+              review === 'conflict'
+                ? 'Another edit changed this order.'
+                : 'Save unconfirmed. Compare the order before deciding what to do.',
+            )}
           </p>
           {checking ? (
-            <p role="status">Checking order…</p>
+            <p role="status">{t('Checking order…')}</p>
           ) : checked === order.version ? (
             <>
-              <h3>Current order · Version {order.version}</h3>
+              <h3>
+                {t('Current order')} · {t('Version')} {order.version}
+              </h3>
               <p>
-                {order.title} · {order.priority}
+                {order.title} · {t(order.priority)}
               </p>
-              <p>{order.windows.map(row => `${row.start}–${row.end}`).join(', ') || 'No contact windows'}</p>
+              <p>
+                {order.windows.map(row => `${row.start}–${row.end}`).join(', ') || t('No contact windows')}
+              </p>
               {matches(order, state.draft) ? (
-                <p>The current values match your draft. No further change is needed.</p>
+                <p>{t('The current values match your draft. No further change is needed.')}</p>
               ) : (
                 <button type="button" onClick={() => void submit(checked)}>
-                  Replace version {checked} with my draft
+                  {t('Replace version')} {checked} {t('with my draft')}
                 </button>
               )}
             </>
           ) : (
             <button type="button" onClick={() => void check()}>
-              Check latest order
+              {t('Check latest order')}
             </button>
           )}
         </>
@@ -338,11 +368,11 @@ function OrderForm({
       <div className="actions">
         {!review && (
           <button type="submit" disabled={pending}>
-            Save changes
+            {t('Save changes')}
           </button>
         )}
         <button type="button" name="cancel" onClick={discard}>
-          {review ? 'Discard draft' : 'Cancel'}
+          {t(review ? 'Discard draft' : 'Cancel')}
         </button>
       </div>
     </form>

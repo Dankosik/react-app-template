@@ -19,8 +19,8 @@
     "generate:dispatch": "openapi-typescript fixtures/dispatch/tests/service/openapi.yaml -o fixtures/dispatch/src/product/dispatch.d.ts",
     "check:dispatch": "pnpm generate:dispatch --check",
     "check:fixture": "node scripts/check-fixture.mjs",
-    "check:fixtures": "pnpm check:dispatch && pnpm check:fixture minimal && pnpm check:fixture dispatch && pnpm check:fixture dispatch-readonly && pnpm check:fixture dispatch-edit && pnpm check:fixture rooms",
-    "test:fixtures": "playwright test -c .fixtures/minimal && playwright test -c .fixtures/dispatch && playwright test -c .fixtures/dispatch-readonly && playwright test -c .fixtures/dispatch-edit && playwright test -c .fixtures/rooms"
+    "check:fixtures": "pnpm check:dispatch && pnpm check:fixture minimal && pnpm check:fixture dispatch && pnpm check:fixture dispatch-readonly && pnpm check:fixture dispatch-edit && pnpm check:fixture rooms && node scripts/dispatch-controls.mjs build",
+    "test:fixtures": "playwright test -c .fixtures/minimal && playwright test -c .fixtures/dispatch && playwright test -c .fixtures/dispatch-readonly && playwright test -c .fixtures/dispatch-edit && playwright test -c .fixtures/rooms && node scripts/dispatch-controls.mjs test"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
@@ -29,6 +29,7 @@
     "@tanstack/react-query": "5.108.9",
     "@tanstack/react-router": "1.172.1",
     "@tanstack/react-virtual": "3.15.4",
+    "i18next": "27.2.17",
     "lucide-react": "1.96.0",
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",
@@ -43,11 +44,13 @@
     "@types/node": "^24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.2",
     "@vitejs/plugin-react": "6.4.0",
     "openapi-typescript": "7.13.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vite": "8.4.6",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "ws": "8.23.4"
   }
 }

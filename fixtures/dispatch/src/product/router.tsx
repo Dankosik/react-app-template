@@ -1,24 +1,40 @@
 import { type QueryClient, useQuery } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
-import { useState } from 'react';
+import { type ComponentType, type ReactNode, useState } from 'react';
 import { announceSessionChange, useSessionEvents } from '../platform/session-events';
 import { useActions } from './actions';
+import { integrations } from './integrations';
+import { localeOptions, useLocale } from './locale';
 import { Queue, queueRequest, queueSearch } from './queue';
 import { address, openVisit, retireOrders, type Target } from './reads';
 import { login, logout, type Principal, sessionQuery } from './session';
-import { WorkOrder } from './work-order';
+import { type OrderActions, WorkOrder } from './work-order';
+
+type Diagnostics = {
+  consent: ReactNode;
+  routeFailure: () => void;
+  streamInterrupted: () => void;
+};
+
+export type Integrations = {
+  diagnostics?: (client: QueryClient) => Diagnostics;
+  Stream?: ComponentType<{ principal: Principal; params: Target; onDisconnect?: () => void }>;
+  tools?: (props: OrderActions) => ReactNode;
+};
 
 function Start({ title }: { title: string }) {
+  const { t, language } = useLocale();
   return (
     <main>
-      <h1>{title}</h1>
+      {language}
+      <h1>{t(title)}</h1>
       <p>
         <Link to="/workspaces/$workspace/orders" params={{ workspace: 'north' }}>
-          Open North queue
+          {t('Open North queue')}
         </Link>
       </p>
       <Link to="/workspaces/$workspace/orders/$number" params={{ workspace: 'north', number: '42' }}>
-        Open North work order 42
+        {t('Open North work order 42')}
       </Link>
     </main>
   );
@@ -26,8 +42,18 @@ function Start({ title }: { title: string }) {
 
 const root = createRootRouteWithContext<{
   client: QueryClient;
+  diagnostics: Diagnostics | undefined;
   returnFocus: { current?: { href: string; number: string; principal: Principal } };
 }>()({
+  shellComponent: function Shell({ children }): ReactNode {
+    const { diagnostics } = root.useRouteContext();
+    return (
+      <>
+        {children}
+        {diagnostics?.consent}
+      </>
+    );
+  },
   notFoundComponent: () => <Start title="Page not found" />,
   errorComponent: () => <Start title="Couldn’t open this link" />,
 });
@@ -85,8 +111,9 @@ function QueueRoute() {
 }
 
 function Visit({ params }: { params: Target }) {
+  const { t, language } = useLocale();
   const session = useQuery({ ...sessionQuery, enabled: false });
-  const { client, returnFocus } = protectedArea.useRouteContext();
+  const { client, returnFocus, diagnostics } = protectedArea.useRouteContext();
   const [owner, setOwner] = useState<Principal>();
   const [note, setNote] = useState('');
   const actions = useActions();
@@ -139,16 +166,19 @@ function Visit({ params }: { params: Target }) {
   if (hidden || pending || session.isPending || session.isFetching) {
     return (
       <main>
-        <p role="status">Checking session…</p>
+        <p role="status">{t('Checking session…')}</p>
       </main>
     );
   }
   if (session.isError) {
     return (
       <main>
-        <p role="alert">{failure} Couldn’t check your session.</p>
+        {language}
+        <p role="alert">
+          {failure && t(failure)} {t('Couldn’t check your session.')}
+        </p>
         <button type="button" onClick={check}>
-          Try again
+          {t('Try again')}
         </button>
       </main>
     );
@@ -156,16 +186,17 @@ function Visit({ params }: { params: Target }) {
   if (!principal) {
     return (
       <main>
+        {language}
         <Link to="/">Dispatch</Link>
-        <h1>Sign in</h1>
-        <p>Choose a local test account to open Dispatch.</p>
-        {failure && <p role="alert">{failure}</p>}
+        <h1>{t('Sign in')}</h1>
+        <p>{t('Choose a local test account to open Dispatch.')}</p>
+        {failure && <p role="alert">{t(failure)}</p>}
         <div className="actions">
           <button type="button" onClick={() => void changeSession('alex')}>
-            Sign in as Alex
+            {t('Sign in as Alex')}
           </button>
           <button type="button" onClick={() => void changeSession('blair')}>
-            Sign in as Blair
+            {t('Sign in as Blair')}
           </button>
         </div>
       </main>
@@ -185,7 +216,7 @@ function Visit({ params }: { params: Target }) {
     <main>
       <header>
         <Link to="/">Dispatch</Link>
-        <nav aria-label="Workspace">
+        <nav aria-label={t('Workspace')}>
           {Object.entries({ north: 'North', south: 'South' }).map(([id, label]) =>
             'number' in params ? (
               <Link
@@ -193,7 +224,7 @@ function Visit({ params }: { params: Target }) {
                 to="/workspaces/$workspace/orders/$number"
                 params={{ workspace: id, number: params.number }}
               >
-                {label}
+                {t(label)}
               </Link>
             ) : (
               <Link
@@ -202,26 +233,35 @@ function Visit({ params }: { params: Target }) {
                 params={{ workspace: id }}
                 search={previous => ({ ...previous, page: undefined })}
               >
-                {label}
+                {t(label)}
               </Link>
             ),
           )}
         </nav>
+        {language}
         <button type="button" onClick={() => void changeSession(null)}>
-          Sign out
+          {t('Sign out')}
         </button>
       </header>
-      {failure && <p role="alert">{failure}</p>}
+      {failure && <p role="alert">{t(failure)}</p>}
       <p className="reference">
         {names[principal]} / {params.workspace} /{' '}
-        {'number' in params ? `Work order ${params.number}` : 'Queue'}
+        {'number' in params ? `${t('Work order')} ${params.number}` : t('Queue')}
       </p>
+      {!denied && integrations.Stream && (
+        <integrations.Stream
+          key={`stream-${principal}`}
+          params={params}
+          principal={principal}
+          {...(diagnostics && { onDisconnect: diagnostics.streamInterrupted })}
+        />
+      )}
       {denied ? (
         <>
-          <h1>Access denied</h1>
-          <p>Choose another workspace or ask the owner for access.</p>
+          <h1>{t('Access denied')}</h1>
+          <p>{t('Choose another workspace or ask the owner for access.')}</p>
           <button type="button" onClick={check}>
-            Check access
+            {t('Check access')}
           </button>
         </>
       ) : 'query' in params ? (
@@ -248,9 +288,12 @@ function Visit({ params }: { params: Target }) {
 }
 
 export function createProductRouter(client: QueryClient) {
+  const diagnostics = integrations.diagnostics?.(client);
   return createRouter({
+    ...localeOptions,
     routeTree: root.addChildren([home, protectedArea.addChildren([queue, detail])]),
-    context: { client, returnFocus: {} },
+    context: { client, returnFocus: {}, diagnostics },
+    ...(diagnostics && { defaultOnCatch: diagnostics.routeFailure }),
   });
 }
 

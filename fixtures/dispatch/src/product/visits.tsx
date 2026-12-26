@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { z } from 'zod';
 import { trackReceipt } from '../platform/track-receipt';
+import { useLocale } from './locale';
 import { orderFailure } from './orders';
 import { orderQueries } from './reads';
 import { readVisit, visitIntent } from './visit-api';
@@ -29,6 +30,7 @@ type Props = OrderActions & {
 };
 
 function Receipt({ order, principal, onLoss, receipt }: OrderActions & { receipt: string }) {
+  const { t } = useLocale();
   const { workspace, number } = order;
   const client = useQueryClient();
   const queryKey = useMemo(
@@ -71,25 +73,27 @@ function Receipt({ order, principal, onLoss, receipt }: OrderActions & { receipt
     return () => controller.abort();
   }, [watch, client, principal, workspace, number, receipt, queryKey]);
 
-  if (data?.state === 'scheduled') return <p role="status">Visit scheduled.</p>;
-  if (data?.state === 'declined') return <p role="status">Visit declined.</p>;
+  if (data?.state === 'scheduled') return <p role="status">{t('Visit scheduled.')}</p>;
+  if (data?.state === 'declined') return <p role="status">{t('Visit declined.')}</p>;
   return (
     <>
       <p role="status">
-        {data && 'Scheduling pending. '}
-        {watch === 'running'
-          ? 'Checking status…'
-          : watch === 'failed'
-            ? 'Couldn’t check status.'
-            : 'Tracking paused.'}
+        {data && t('Scheduling pending.')}{' '}
+        {t(
+          watch === 'running'
+            ? 'Checking status…'
+            : watch === 'failed'
+              ? 'Couldn’t check status.'
+              : 'Tracking paused.',
+        )}
       </p>
       {watch === 'running' ? (
         <button type="button" onClick={() => setWatch('paused')}>
-          Stop tracking
+          {t('Stop tracking')}
         </button>
       ) : (
         <button type="button" onClick={() => setWatch('running')}>
-          Resume tracking
+          {t('Resume tracking')}
         </button>
       )}
     </>
@@ -97,6 +101,7 @@ function Receipt({ order, principal, onLoss, receipt }: OrderActions & { receipt
 }
 
 export function Visits({ order, principal, onLoss, state, setState }: Props) {
+  const { t } = useLocale();
   const { workspace, number } = order;
   const prefix = `${principal}:${workspace}:${number}:`;
   const note = state?.note ?? '';
@@ -139,14 +144,14 @@ export function Visits({ order, principal, onLoss, state, setState }: Props) {
   }
 
   return (
-    <section className="site-visits" aria-label="Site visits">
+    <section className="site-visits" aria-label={t('Site visits')}>
       <form
         onSubmit={event => {
           event.preventDefault();
           void submit();
         }}
       >
-        <label htmlFor="visit-note">Site visit instructions (optional)</label>
+        <label htmlFor="visit-note">{t('Site visit instructions (optional)')}</label>
         <input
           id="visit-note"
           autoComplete="off"
@@ -156,29 +161,31 @@ export function Visits({ order, principal, onLoss, state, setState }: Props) {
         />
         {state?.accepted ? (
           <>
-            <p role="status">Visit request accepted. Copy this reference before leaving.</p>
+            <p role="status">{t('Visit request accepted. Copy this reference before leaving.')}</p>
             <code>
               {prefix}
               {state.accepted}
             </code>
             <button type="button" onClick={() => setState({ note })}>
-              Prepare another visit
+              {t('Prepare another visit')}
             </button>
           </>
         ) : state?.blocked ? (
           <p role="alert">
-            {state.blocked} Outcome unresolved. Check with dispatch before requesting another visit.
+            {t(state.blocked)} {t('Outcome unresolved. Check with dispatch before requesting another visit.')}
           </p>
         ) : (
           <>
             {state?.intent && !sending && (
-              <p role="alert">Outcome unknown. Recover this request before leaving.</p>
+              <p role="alert">{t('Outcome unknown. Recover this request before leaving.')}</p>
             )}
             <button type="submit" disabled={sending}>
-              {sending ? 'Sending…' : state?.intent ? 'Recover request' : 'Request visit'}
+              {t(sending ? 'Sending…' : state?.intent ? 'Recover request' : 'Request visit')}
             </button>
             <small>
-              Recovery uses the same request for five minutes in this tab. Leaving or reloading clears it.
+              {t(
+                'Recovery uses the same request for five minutes in this tab. Leaving or reloading clears it.',
+              )}
             </small>
           </>
         )}
@@ -195,7 +202,7 @@ export function Visits({ order, principal, onLoss, state, setState }: Props) {
           setSelected(parsed.data);
         }}
       >
-        <label htmlFor="visit-reference">Receipt reference</label>
+        <label htmlFor="visit-reference">{t('Receipt reference')}</label>
         <input
           id="visit-reference"
           autoComplete="off"
@@ -209,15 +216,15 @@ export function Visits({ order, principal, onLoss, state, setState }: Props) {
         />
         {invalid && (
           <p role="alert" id="reference-error">
-            Use a reference for this account and order.
+            {t('Use a reference for this account and order.')}
           </p>
         )}
-        <button type="submit">Open receipt</button>
+        <button type="submit">{t('Open receipt')}</button>
       </form>
       {selected && (
         <>
           <p>
-            Tracking{' '}
+            {t('Tracking')}{' '}
             <code>
               {prefix}
               {selected}

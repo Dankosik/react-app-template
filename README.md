@@ -17,7 +17,7 @@ Open the URL Vite prints. The sample, **Proofroom**, lets a reviewer filter prin
 
 For a built copy run `pnpm build` followed by `pnpm serve`. The reference server listens on loopback port 8080 by default.
 
-Three [replacement builds](docs/development/contributing.md#run-a-single-product) exercise the same foundation. Minimal counts keyboard actions at `/session`. [Dispatch](docs/service-contracts.md) opens a protected work order, resolves concurrent edits and follows a site visit from acceptance to scheduling. [Rooms](docs/building-an-app.md#verify-a-second-service) books and reschedules a room, including recovery after a lost reply. Each lives under `fixtures/` with its own document, source and browser journeys. The two services run only during local or CI checks.
+Three [replacement products](docs/development/contributing.md#run-a-single-product) exercise the same foundation. Minimal counts keyboard actions at `/session`. [Dispatch](docs/service-contracts.md) opens a protected work order, resolves concurrent edits and follows a site visit from acceptance to scheduling. Its [optional integrations](docs/building-an-app.md#choose-dispatch-integrations) add German copy, uploads, downloads, live updates, room presence and error reports. [Rooms](docs/building-an-app.md#verify-a-second-service) books and reschedules a room, including recovery after a lost reply. Each lives under `fixtures/` with its own document, source and browser journeys. The two services run only during local or CI checks.
 
 ## Make it yours
 

@@ -9,7 +9,10 @@ if (!name || !/^[a-z][a-z0-9-]*$/.test(name)) {
 
 const cwd = `.fixtures/${name}`;
 rmSync(cwd, { force: true, recursive: true });
-const control = name === 'dispatch-readonly' || name === 'dispatch-edit';
+const variant = name.slice('dispatch-'.length);
+const control = /^dispatch-(readonly|edit|basic|locale|upload|download|stream|presence|diagnostics)$/.test(
+  name,
+);
 const product = control ? 'dispatch' : name;
 for (const path of ['index.html', 'src/main.tsx', 'src/product', 'tests']) {
   cpSync(`fixtures/${product}/${path}`, `${cwd}/${path}`, {
@@ -18,7 +21,21 @@ for (const path of ['index.html', 'src/main.tsx', 'src/product', 'tests']) {
   });
 }
 // The controls supply their own actions, queue views and browser journeys.
-if (control) cpSync(`fixtures/${name}`, cwd, { recursive: true });
+if (control) {
+  const actionControl = variant === 'readonly' || variant === 'edit';
+  const entry = actionControl || variant === 'locale' ? 'basic' : variant;
+  cpSync(`fixtures/dispatch-controls/${entry}.tsx`, `${cwd}/src/product/integrations.tsx`);
+  if (variant !== 'locale') cpSync('fixtures/dispatch-english', cwd, { recursive: true });
+  else cpSync('fixtures/dispatch-controls/basic-de.ts', `${cwd}/src/product/integrations-de.ts`);
+  if (actionControl) cpSync(`fixtures/${name}`, cwd, { recursive: true });
+  else {
+    cpSync('fixtures/dispatch-controls/control.spec.ts', `${cwd}/tests/browser/control.spec.ts`);
+    if (variant !== 'basic') {
+      const spec = `tests/browser/${variant}.spec.ts`;
+      cpSync(`fixtures/dispatch/${spec}`, `${cwd}/${spec}`);
+    }
+  }
+}
 for (const path of [
   'src/platform',
   'tests/platform',
