@@ -1,0 +1,16 @@
+.queue-virtual {
+  overflow: auto;
+  max-height: 60dvh;
+  padding-inline: 0.375rem;
+  border: 1px solid #769390;
+}
+
+.queue-virtual ol {
+  margin: 0;
+  position: relative;
+}
+
+.queue-virtual li {
+  position: absolute;
+  inset-inline: 0;
+}

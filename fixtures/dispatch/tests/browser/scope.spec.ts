@@ -20,8 +20,8 @@ test('a failed refresh leaves the authorized order and draft usable', async ({ p
 });
 
 test('a confirmed empty workspace and a missing order have distinct messages', async ({ page, service }) => {
-  service.revoke('north', '42');
-  await page.goto(`${service.origin}/workspaces/north/orders/43`);
+  service.revoke('south', '42');
+  await page.goto(`${service.origin}/workspaces/south/orders/43`);
   await page.getByRole('button', { name: 'Sign in as Alex' }).click();
   await expect(page.getByRole('alert')).toHaveText('Work order not found.');
   await expect(page.getByText('No orders in this workspace.')).toBeVisible();

@@ -1,11 +1,11 @@
 import { expect } from '@playwright/test';
-import { expectActions } from './build';
+import { expectDispatch } from './build';
 import { north, test } from './fixture';
 
 test.use({ trace: 'off' });
 
 test('a confirmed edit and subsequent read need no receipt tracking', async ({ page, service }) => {
-  expectActions({ edit: true, visits: false });
+  expectDispatch({ edit: true, visits: false, table: true, virtual: false });
   await page.goto(service.origin + north);
   await page.getByRole('button', { name: 'Sign in as Alex' }).click();
   await page.getByRole('button', { name: 'Edit order' }).click();
@@ -16,4 +16,10 @@ test('a confirmed edit and subsequent read need no receipt tracking', async ({ p
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inspect lamps');
   expect(service.requests.filter(path => path.startsWith('PUT '))).toEqual([`PUT /api${north}`]);
   expect(service.requests.filter(path => path.includes('/visits'))).toEqual([]);
+  await page.goto(`${service.origin}/workspaces/north/orders?view=table&prefix=42`);
+  await expect(page.getByRole('table')).toContainText('Inspect lamps');
+  await expect(page.getByRole('option', { name: 'Long list' })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Select order 42' }).press('Space');
+  await page.getByText('Review selected orders').press('Enter');
+  await expect(page.getByRole('list', { name: 'Selected orders' })).toHaveText('north / 42');
 });

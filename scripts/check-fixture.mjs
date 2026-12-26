@@ -17,7 +17,7 @@ for (const path of ['index.html', 'src/main.tsx', 'src/product', 'tests']) {
     filter: source => !control || !source.endsWith('.spec.ts'),
   });
 }
-// The controls supply their own action imports and browser journeys.
+// The controls supply their own actions, queue views and browser journeys.
 if (control) cpSync(`fixtures/${name}`, cwd, { recursive: true });
 for (const path of [
   'src/platform',

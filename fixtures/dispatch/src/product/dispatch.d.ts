@@ -79,7 +79,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List work orders in a workspace */
+        /**
+         * List a page of pending work orders in a workspace
+         * @description Use ascending numeric order for ties and by default. Pages beyond the last are empty. Unknown or repeated parameters are invalid.
+         */
         get: operations["listOrders"];
         put?: never;
         post?: never;
@@ -193,7 +196,7 @@ export interface components {
         } & components["schemas"]["VisitReceipt"];
     };
     responses: {
-        /** @description Invalid request body or missing or malformed operation header */
+        /** @description Invalid query, request body or operation header */
         Invalid: {
             headers: {
                 [name: string]: unknown;
@@ -384,7 +387,15 @@ export interface operations {
     };
     listOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: 25 | 500;
+                /** @description Match the start of the order number. */
+                prefix?: string;
+                priority?: "normal" | "urgent";
+                /** @description Sort by priority, normal first for asc and urgent first for desc. */
+                sort?: "asc" | "desc";
+            };
             header: {
                 /** @description Synthetic login choice. On protected requests this must match the cookie owner. */
                 "X-Principal": components["parameters"]["Principal"];
@@ -402,9 +413,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Order"][];
+                    "application/json": {
+                        items: components["schemas"]["Order"][];
+                        /** @description Matching orders across all pages. */
+                        total: number;
+                        /** @description Orders the principal can read before filtering. */
+                        available: number;
+                    };
                 };
             };
+            400: components["responses"]["Invalid"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

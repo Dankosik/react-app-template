@@ -10,6 +10,7 @@ export const client = createClient<paths>({
 });
 
 export type Order = components['schemas']['Order'];
+export type OrderQuery = NonNullable<operations['listOrders']['parameters']['query']>;
 type Options = { signal: AbortSignal; principal: components['schemas']['Principal']; baseUrl?: string };
 
 const minute = z.iso.time({ precision: -1 });
@@ -78,15 +79,35 @@ export function readOrder(
 export function listOrders(
   path: operations['listOrders']['parameters']['path'],
   { signal, principal, baseUrl = '' }: Options,
+  query: OrderQuery = {},
 ) {
+  const { page = 1, size = 25, prefix, priority } = query;
+  const result = z
+    .object({
+      items: order(path.workspace).array().max(size),
+      total: z.int().nonnegative(),
+      available: z.int().nonnegative(),
+    })
+    .refine(({ items, total, available }) => {
+      const remaining = total - (page - 1) * size;
+      return (
+        total <= available &&
+        (prefix !== undefined || priority !== undefined || total === available) &&
+        items.length === Math.max(0, Math.min(size, remaining)) &&
+        new Set(items.map(item => item.number)).size === items.length &&
+        items.every(
+          item => (!prefix || item.number.startsWith(prefix)) && (!priority || item.priority === priority),
+        )
+      );
+    });
   return readApi(
     signal =>
       client.GET('/api/workspaces/{workspace}/orders', {
         baseUrl,
         signal,
-        params: { path, header: { 'X-Principal': principal } },
+        params: { path, query, header: { 'X-Principal': principal } },
       }),
-    order(path.workspace).array().parse,
+    result.parse,
     { signal, timeoutMs: 10000, problem },
   );
 }

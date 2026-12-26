@@ -72,10 +72,10 @@ export async function saveOrder(
   body: Edit,
 ) {
   const path = { workspace, number };
-  const { detail, collection } = orderQueries(principal, path);
-  const scope = cache.getQueryCache().find(detail);
+  const { detail, scope } = orderQueries(principal, path);
+  const original = cache.getQueryCache().find(detail);
   // Closing an editor keeps the scope. A session transition or navigation retires it.
-  const authorized = () => scope && cache.getQueryCache().find(detail) === scope;
+  const authorized = () => original && cache.getQueryCache().find(detail) === original;
   const saved = await readApi(
     signal =>
       client.PUT('/api/workspaces/{workspace}/orders/{number}', {
@@ -108,6 +108,6 @@ export async function saveOrder(
     cache.setQueryData(detail.queryKey, current =>
       current && current.version < saved.version ? saved : current,
     );
-    void cache.invalidateQueries({ queryKey: collection.queryKey });
+    void cache.invalidateQueries({ queryKey: scope });
   }
 }

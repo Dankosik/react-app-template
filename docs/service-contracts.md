@@ -40,7 +40,7 @@ Dispatch uses the Nilshift browser lifecycle as an example. Adapt [session.ts](.
 
 ### Own the active visit
 
-[The loader and screen](../fixtures/dispatch/src/product/reads.ts) share query options. The collection key includes principal and workspace. Detail adds the order number. Add filters and any other data dependencies to these keys as the product changes. The router retains no order snapshot. The session observer stays mounted across workspace changes while the editor is keyed by workspace and order. The screen keeps confirmed data through a temporary refresh failure and offers retry. A fresh visit, including Back, retires old reads and looks up the session again.
+[The loader and screen](../fixtures/dispatch/src/product/reads.ts) share query options. The collection key includes principal, workspace and the applied request parameters. Detail uses the workspace-local number. The router retains no order snapshot. A session observer stays mounted across protected screens while each visit reads the current session and owns its drafts. Opening a detail or returning to the queue retires old reads and checks the session again. Moving between pages of the same workspace keeps the form mounted. Every page request still requires authorization.
 
 [Tab events](../src/platform/session-events.ts) signal that authority may have changed. Recheck on resumption, history restoration and account changes. Only the service can grant access. Concurrent expiry reports lead to one sign-in screen. The note, edit and visit request stay in memory while the same account regains access to this order. A successful login never submits them. Confirmed sign-out, denial, account change, leaving the order and reload discard them. A denial offers a workspace change or an access check.
 
@@ -49,6 +49,34 @@ Dispatch uses the Nilshift browser lifecycle as an example. Adapt [session.ts](.
 The test process records methods and paths in `service.requests` and the receiver's principal and status in `service.decisions`. Queue `service.nextReply({ path, fault: 'problem' })` for HTTP 503 or use `invalid` for a malformed success. Supply `beforeRead` to hold authorization or `waitFor` to hold an already selected response after its first bytes. Resolve the promise to continue. Call `service.expire()` to invalidate sessions, `service.revoke('north', '42')` to deny one resource or `service.rename('north', '42', title)` to change the next snapshot. These are local simulations. No hosted provider or production permissions are exercised.
 
 Select writes by `method` when a read shares the same path. The `dropBefore` and `dropAfter` faults interrupt a response body on either side of the service's commit decision. Both leave the browser without a usable result. Disconnecting before the headers allowed Chromium to resend a request on a reused connection. Compare browser traffic with the service's own requests and committed `edits` or `visits`. Never infer the count of effects from a button state or even the number of Fetch calls.
+
+## Open a shared queue
+
+Try `/workspaces/north/orders?prefix=10&sort=desc&page=2` in the [Dispatch browser fixture](../fixtures/dispatch/tests/browser/queue.spec.ts). Sign in as Alex. The page starts with order 1077 and ends with 1024. The service lists pending work only. North has 1,001 orders and South has one. Their order 42 records differ.
+
+| Search field | Applied meaning |
+| --- | --- |
+| `prefix` | First one to nine digits of an order number, beginning with 1–9 |
+| `priority` | `normal` or `urgent`, omitted for both |
+| `sort` | `asc` puts normal first, `desc` puts urgent first. Ties and the default order use ascending numeric order number |
+| `page` | Positive safe integer starting at 1 |
+| `view` | Omit for a paged list. Connected products can offer `table` or `virtual` |
+| `size` | The ordinary list defaults to 25. Use `500` for the measurement below. Table uses 25 and long list uses 500 |
+
+1. Define [search validation and the request](../fixtures/dispatch/src/product/queue.tsx) with your own shareable fields. Invalid fields fall back individually. The draft stays in the form until **Apply filters** or Enter. Dispatch shares only numeric prefixes. Decide whether even identifiers are safe to share in your product. Keep private text out of navigation.
+2. Derive [loader dependencies](../fixtures/dispatch/src/product/router.tsx) from the validated values. Pass the same request to `queueQuery` in the loader and the screen. Include it in both the query key and the typed GET. Preserve unrelated search and hash state when applying changes. A filter, sort or view change starts on page one. These actions and paging create history entries. Refresh leaves the URL alone.
+3. Filter authorized rows, order the entire result with a unique tie breaker, then slice. The [service](../fixtures/dispatch/tests/service/dispatch.ts) returns `available` before filters, `total` after filters and `items` for this page. [Decode](../fixtures/dispatch/src/product/orders.ts) the workspace, row identities, counts and page membership. Show an initial failure separately from an empty workspace, no matches or a temporary refresh failure with authorized rows. Retry reads the same page. Expiry or denial withdraws the data.
+4. Open an order, change its priority and use Back. A return to the same queue and principal focuses the original action when present. If the order has left this page, focus lands on the result count. A vanished page offers **Go to page** for the last available page. This explicit correction replaces the broken history entry. Numbered pages describe the latest result and can shift under concurrent edits. A product needing a fixed snapshot across pages must provide that service guarantee.
+
+### Choose the presentation
+
+Begin with [the ordinary list](../fixtures/dispatch/src/product/queue-rows.tsx). Add only the imports you need in [queue-views.ts](../fixtures/dispatch/src/product/queue-views.ts). Keep the service, scoped query, controls and order links common. The product supplies columns, actions, page sizes, selection rules and the keyboard model.
+
+**Table** uses [native table markup](../fixtures/dispatch/src/product/queue-table.tsx). One sortable column and page-local checkboxes need no additional table library. Tab to **Sort by priority** and press Enter or Space to cycle ascending, descending and cleared. The header exposes `aria-sort`. The table displays service order directly. The selection count is announced through an output. Expand **Review selected orders** to inspect the workspace and numbers without moving focus. Navigation resets selection and refresh drops missing IDs. When a focused row vanishes on refresh, the surviving sort control is a return point. Review grants no new permission.
+
+**Long list** uses [TanStack Virtual](../fixtures/dispatch/src/product/queue-virtual.tsx) with stable order numbers and measured row heights. Tab and Shift+Tab traverse links. Home and End on a link jump to the page boundaries. The focused row and its neighbors stay mounted while scrolling. The list still fetches one page at a time. Use **Next page** and retry a failed page with **Try again**. Switch to **Paged list** for a smaller fully rendered page.
+
+To repeat the [browser comparison](../fixtures/dispatch/tests/browser/virtual.spec.ts), use the same North dataset at 1280 × 720 with `?size=500` and `?view=virtual`. Count the mounted list items before interacting. In local Chromium the ordinary page mounted all 500, with order 1498 outside the viewport. The long list initially mounted five. End reached the previously unmounted 1498 and Tab traversed all 500 in order. Row heights varied with text and width. These observations measure DOM population and keyboard reachability. They establish no frame rate, network savings or assistive technology coverage. Check your own data, zoom, devices and screen readers.
 
 ## Edit an order
 

@@ -48,24 +48,56 @@ afterAll(async () => {
   await once(server, 'close');
 });
 
+const options = () => ({ signal, principal: 'blair', baseUrl }) as const;
+
 test('sends scoped GETs, strips private fields and distinguishes an empty collection', async () => {
   const received: string[] = [];
-  const options = { signal, principal: 'blair', baseUrl } as const;
-  for (const body of [{ ...south, detail: 'private' }, []]) {
+  function reply(body: object) {
     server.once('request', (request, response) => {
       received.push(`${request.method} ${request.url} ${request.headers['x-principal']}`);
       response.setHeader('Content-Type', 'application/json; charset=utf-8').end(JSON.stringify(body));
     });
-    if (Array.isArray(body)) {
-      await expect(listOrders({ workspace: 'south' }, options)).resolves.toStrictEqual([]);
-    } else {
-      await expect(readOrder(path, options)).resolves.toStrictEqual(south);
-    }
   }
+  const row = { ...south, detail: 'private' };
+  const empty = { items: [], total: 0, available: 0 };
+  const query = { page: 2, size: 500, prefix: '4', priority: 'normal', sort: 'asc' } as const;
+  reply(row);
+  await expect(readOrder(path, options())).resolves.toStrictEqual(south);
+  reply(empty);
+  await expect(listOrders({ workspace: 'south' }, options())).resolves.toStrictEqual(empty);
+  reply({ items: [row], total: 501, available: 600, detail: 'private' });
+  await expect(listOrders({ workspace: 'south' }, options(), query)).resolves.toStrictEqual({
+    items: [south],
+    total: 501,
+    available: 600,
+  });
   expect(received).toEqual([
     'GET /api/workspaces/south/orders/42 blair',
     'GET /api/workspaces/south/orders blair',
+    'GET /api/workspaces/south/orders?page=2&size=500&prefix=4&priority=normal&sort=asc blair',
   ]);
+});
+
+test('rejects inconsistent page counts, duplicated orders and rows outside the requested scope', async () => {
+  const page = { items: [south], total: 1, available: 1 };
+  for (const [body, query] of [
+    [[south], {}],
+    [{ ...page, available: 0 }, {}],
+    [{ ...page, available: 2 }, {}],
+    [{ ...page, items: [] }, {}],
+    [{ ...page, items: [{ ...south, workspace: 'north' }] }, {}],
+    [{ items: [south, south], total: 2, available: 2 }, {}],
+    [page, { page: 2 }],
+    [page, { prefix: '43' }],
+    [page, { priority: 'urgent' }],
+  ] as const) {
+    server.once('request', (_, response) => {
+      response.setHeader('Content-Type', 'application/json').end(JSON.stringify(body));
+    });
+    await expect(listOrders({ workspace: 'south' }, options(), query)).rejects.toMatchObject({
+      kind: 'unexpected',
+    });
+  }
 });
 
 const json = 'application/json';

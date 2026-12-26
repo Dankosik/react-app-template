@@ -16,7 +16,57 @@ const initial = {
 const initialOrders: Order[] = [
   { ...initial, workspace: 'north', number: '42', title: 'Check dock lights', location: 'Pier 6' },
   { ...initial, workspace: 'south', number: '42', title: 'Replace pump seal', location: 'Station 12' },
+  ...Array.from({ length: 1000 }, (_, index): Order => {
+    const number = 1000 + index;
+    return {
+      ...initial,
+      workspace: 'north',
+      number: String(number),
+      location: `Berth ${index + 1}`,
+      title:
+        index % 2 === 0
+          ? `Inspect mooring lines at berth ${index + 1}`
+          : `Test the emergency lights at berth ${index + 1} and replace any damaged fittings along the access ramp before the next night shift`,
+      priority: number % 3 === 0 ? 'urgent' : 'normal',
+    };
+  }),
 ];
+
+const orderSearch = z.strictObject({
+  page: z
+    .string()
+    .regex(/^[1-9][0-9]*$/)
+    .transform(Number)
+    .pipe(z.int())
+    .default(1),
+  size: z.enum(['25', '500']).transform(Number).default(25),
+  prefix: z
+    .string()
+    .regex(/^[1-9][0-9]{0,8}$/)
+    .optional(),
+  priority: z.enum(['normal', 'urgent']).optional(),
+  sort: z.enum(['asc', 'desc']).optional(),
+});
+
+function orderPage(rows: Order[], search: URLSearchParams) {
+  const params = Object.fromEntries(search);
+  if (Object.keys(params).length !== search.size) return;
+  const parsed = orderSearch.safeParse(params);
+  if (!parsed.success) return;
+  const { page, size, prefix, priority, sort } = parsed.data;
+  const matches = rows.filter(
+    row => (!prefix || row.number.startsWith(prefix)) && (!priority || row.priority === priority),
+  );
+  matches.sort((a, b) => {
+    if (sort && a.priority !== b.priority) {
+      const first = sort === 'asc' ? 'normal' : 'urgent';
+      return a.priority === first ? -1 : 1;
+    }
+    return Number(a.number) - Number(b.number);
+  });
+  const start = (page - 1) * size;
+  return { items: matches.slice(start, start + size), total: matches.length, available: rows.length };
+}
 
 type Principal = components['schemas']['Principal'];
 type Reply = {
@@ -188,10 +238,9 @@ export async function withDispatch(run: (service: Dispatch) => Promise<void>, st
     if (reply?.fault === 'problem') return send(503);
     if (!number) {
       if (request.method !== 'GET') return send(404);
-      return send(
-        200,
-        rows.filter(order => !revoked.has(`${workspace}/${order.number}`)),
-      );
+      const available = rows.filter(order => !revoked.has(`${workspace}/${order.number}`));
+      const page = orderPage(available, new URL(request.url ?? '/', origin).searchParams);
+      return page ? send(200, page) : send(400);
     }
     const order = rows.find(order => order.number === number);
     if (!order) return send(404);

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Dispatch
   description: Synthetic browser sessions and protected work orders for loopback tests.
-  version: 3.0.0
+  version: 4.0.0
   license:
     name: MIT
     identifier: MIT
@@ -73,19 +73,52 @@ paths:
   /api/workspaces/{workspace}/orders:
     get:
       operationId: listOrders
-      summary: List work orders in a workspace
+      summary: List a page of pending work orders in a workspace
+      description: Use ascending numeric order for ties and by default. Pages beyond the last are empty. Unknown or repeated parameters are invalid.
       parameters:
         - $ref: '#/components/parameters/Principal'
         - $ref: '#/components/parameters/Workspace'
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 9007199254740991, default: 1 }
+        - name: size
+          in: query
+          schema: { type: integer, enum: [25, 500], default: 25 }
+        - name: prefix
+          in: query
+          description: Match the start of the order number.
+          schema: { type: string, pattern: '^[1-9][0-9]{0,8}$' }
+        - name: priority
+          in: query
+          schema: { type: string, enum: [normal, urgent] }
+        - name: sort
+          in: query
+          description: Sort by priority, normal first for asc and urgent first for desc.
+          schema: { type: string, enum: [asc, desc] }
       responses:
         '200':
           description: Work orders in the selected workspace
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Order'
+                type: object
+                required: [items, total, available]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 500
+                    items:
+                      $ref: '#/components/schemas/Order'
+                  total:
+                    description: Matching orders across all pages.
+                    type: integer
+                    minimum: 0
+                  available:
+                    description: Orders the principal can read before filtering.
+                    type: integer
+                    minimum: 0
+        '400':
+          $ref: '#/components/responses/Invalid'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -384,7 +417,7 @@ components:
         state: { type: string, enum: [pending, scheduled, declined] }
   responses:
     Invalid:
-      description: Invalid request body or missing or malformed operation header
+      description: Invalid query, request body or operation header
       content:
         application/problem+json:
           schema:

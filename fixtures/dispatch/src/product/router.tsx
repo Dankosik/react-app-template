@@ -1,16 +1,22 @@
-import { type QueryClient, type UseQueryResult, useQuery } from '@tanstack/react-query';
-import { createRootRouteWithContext, createRoute, createRouter, Link } from '@tanstack/react-router';
+import { type QueryClient, useQuery } from '@tanstack/react-query';
+import { createRootRouteWithContext, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
 import { useState } from 'react';
 import { announceSessionChange, useSessionEvents } from '../platform/session-events';
 import { useActions } from './actions';
-import { address, openOrder, retireOrders } from './reads';
-import { login, logout, type Principal, type Session, sessionQuery } from './session';
+import { Queue, queueRequest, queueSearch } from './queue';
+import { address, openVisit, retireOrders, type Target } from './reads';
+import { login, logout, type Principal, sessionQuery } from './session';
 import { WorkOrder } from './work-order';
 
 function Start({ title }: { title: string }) {
   return (
     <main>
       <h1>{title}</h1>
+      <p>
+        <Link to="/workspaces/$workspace/orders" params={{ workspace: 'north' }}>
+          Open North queue
+        </Link>
+      </p>
       <Link to="/workspaces/$workspace/orders/$number" params={{ workspace: 'north', number: '42' }}>
         Open North work order 42
       </Link>
@@ -18,7 +24,10 @@ function Start({ title }: { title: string }) {
   );
 }
 
-const root = createRootRouteWithContext<{ client: QueryClient }>()({
+const root = createRootRouteWithContext<{
+  client: QueryClient;
+  returnFocus: { current?: { href: string; number: string; principal: Principal } };
+}>()({
   notFoundComponent: () => <Start title="Page not found" />,
   errorComponent: () => <Start title="Couldn’t open this link" />,
 });
@@ -27,12 +36,37 @@ const home = createRoute({
   path: '/',
   component: () => <Start title="Dispatch" />,
 });
-const detail = createRoute({
+function SessionBoundary() {
+  // Keep the loader's check alive across sibling unmounts. Each visit reads
+  // the current cache itself, even before observer notifications flush.
+  useQuery({ ...sessionQuery, enabled: false, notifyOnChangeProps: [] });
+  return <Outlet />;
+}
+
+const protectedArea = createRoute({
   getParentRoute: () => root,
+  id: 'protected',
+  component: SessionBoundary,
+  onLeave: ({ context }) => {
+    retireOrders(context.client);
+    delete context.returnFocus.current;
+  },
+});
+const queue = createRoute({
+  getParentRoute: () => protectedArea,
+  path: '/workspaces/$workspace/orders',
+  params: { parse: raw => address.pick({ workspace: true }).parse(raw) },
+  validateSearch: raw => queueSearch.parse(raw),
+  loaderDeps: ({ search }) => queueRequest(search),
+  loader: ({ context, params, deps, cause }) =>
+    openVisit(context.client, { ...params, query: deps }, cause === 'stay'),
+  component: QueueRoute,
+});
+const detail = createRoute({
+  getParentRoute: () => protectedArea,
   path: '/workspaces/$workspace/orders/$number',
   params: { parse: raw => address.parse(raw) },
-  loader: ({ context, params }) => openOrder(context.client, params),
-  onLeave: ({ context }) => retireOrders(context.client),
+  loader: ({ context, params }) => openVisit(context.client, params),
   component: OrderRoute,
 });
 
@@ -41,13 +75,18 @@ const names = { alex: 'Alex', blair: 'Blair' };
 
 function OrderRoute() {
   const { workspace, number } = detail.useParams();
-  const session = useQuery({ ...sessionQuery, enabled: false });
-  return <Visit key={`${workspace}/${number}`} session={session} />;
+  return <Visit key={`${workspace}/${number}`} params={{ workspace, number }} />;
 }
 
-function Visit({ session }: { session: UseQueryResult<Session | null> }) {
-  const { client } = detail.useRouteContext();
-  const params = detail.useParams();
+function QueueRoute() {
+  const { workspace } = queue.useParams();
+  const query = queue.useLoaderDeps();
+  return <Visit key={workspace} params={{ workspace, query }} />;
+}
+
+function Visit({ params }: { params: Target }) {
+  const session = useQuery({ ...sessionQuery, enabled: false });
+  const { client, returnFocus } = protectedArea.useRouteContext();
   const [owner, setOwner] = useState<Principal>();
   const [note, setNote] = useState('');
   const actions = useActions();
@@ -60,9 +99,10 @@ function Visit({ session }: { session: UseQueryResult<Session | null> }) {
   const [denied, setDenied] = useState(false);
   function check() {
     setDenied(false);
-    openOrder(client, params);
+    openVisit(client, params);
   }
   const hidden = useSessionEvents(channel, reason => {
+    if (reason !== 'resume') delete returnFocus.current;
     if (reason === 'logout') discard();
     if (reason !== 'resume') setPending(false);
     setFailure('');
@@ -76,6 +116,7 @@ function Visit({ session }: { session: UseQueryResult<Session | null> }) {
   }
 
   async function changeSession(target: Principal | null) {
+    delete returnFocus.current;
     setPending(true);
     setFailure('');
     retireOrders(client);
@@ -117,7 +158,7 @@ function Visit({ session }: { session: UseQueryResult<Session | null> }) {
       <main>
         <Link to="/">Dispatch</Link>
         <h1>Sign in</h1>
-        <p>Choose a local test account to open this work order.</p>
+        <p>Choose a local test account to open Dispatch.</p>
         {failure && <p role="alert">{failure}</p>}
         <div className="actions">
           <button type="button" onClick={() => void changeSession('alex')}>
@@ -130,20 +171,41 @@ function Visit({ session }: { session: UseQueryResult<Session | null> }) {
       </main>
     );
   }
+  function onLoss(reason: 'expired' | 'denied') {
+    delete returnFocus.current;
+    retireOrders(client);
+    if (reason === 'expired') {
+      client.setQueryData(sessionQuery.queryKey, null);
+    } else {
+      discard();
+      setDenied(true);
+    }
+  }
   return (
     <main>
       <header>
         <Link to="/">Dispatch</Link>
         <nav aria-label="Workspace">
-          {Object.entries({ north: 'North', south: 'South' }).map(([id, label]) => (
-            <Link
-              key={id}
-              to="/workspaces/$workspace/orders/$number"
-              params={{ workspace: id, number: params.number }}
-            >
-              {label}
-            </Link>
-          ))}
+          {Object.entries({ north: 'North', south: 'South' }).map(([id, label]) =>
+            'number' in params ? (
+              <Link
+                key={id}
+                to="/workspaces/$workspace/orders/$number"
+                params={{ workspace: id, number: params.number }}
+              >
+                {label}
+              </Link>
+            ) : (
+              <Link
+                key={id}
+                to="/workspaces/$workspace/orders"
+                params={{ workspace: id }}
+                search={previous => ({ ...previous, page: undefined })}
+              >
+                {label}
+              </Link>
+            ),
+          )}
         </nav>
         <button type="button" onClick={() => void changeSession(null)}>
           Sign out
@@ -151,7 +213,8 @@ function Visit({ session }: { session: UseQueryResult<Session | null> }) {
       </header>
       {failure && <p role="alert">{failure}</p>}
       <p className="reference">
-        {names[principal]} / {params.workspace} / Work order {params.number}
+        {names[principal]} / {params.workspace} /{' '}
+        {'number' in params ? `Work order ${params.number}` : 'Queue'}
       </p>
       {denied ? (
         <>
@@ -161,6 +224,14 @@ function Visit({ session }: { session: UseQueryResult<Session | null> }) {
             Check access
           </button>
         </>
+      ) : 'query' in params ? (
+        <Queue
+          key={principal}
+          principal={principal}
+          workspace={params.workspace}
+          query={params.query}
+          onLoss={onLoss}
+        />
       ) : (
         <WorkOrder
           key={principal}
@@ -169,15 +240,7 @@ function Visit({ session }: { session: UseQueryResult<Session | null> }) {
           note={note}
           onEdit={setNote}
           actions={actions.render}
-          onLoss={reason => {
-            retireOrders(client);
-            if (reason === 'expired') {
-              client.setQueryData(sessionQuery.queryKey, null);
-            } else {
-              discard();
-              setDenied(true);
-            }
-          }}
+          onLoss={onLoss}
         />
       )}
     </main>
@@ -186,8 +249,8 @@ function Visit({ session }: { session: UseQueryResult<Session | null> }) {
 
 export function createProductRouter(client: QueryClient) {
   return createRouter({
-    routeTree: root.addChildren([home, detail]),
-    context: { client },
+    routeTree: root.addChildren([home, protectedArea.addChildren([queue, detail])]),
+    context: { client, returnFocus: {} },
   });
 }
 
