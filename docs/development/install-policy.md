@@ -4,6 +4,8 @@ Use Node from [`.tool-versions`](../../.tool-versions) and pnpm from [`packageMa
 
 ## Review an update
 
+Review [Renovate proposals](dependency-updates.md) and manual patches under the same policy.
+
 Use `pnpm update <name>@<version>` for a direct dependency or `pnpm update <name>` for a transitive dependency within its declared range. Review the manifest, both documents in [pnpm-lock.yaml](../../pnpm-lock.yaml) (package manager and application) and any policy diff. Check resolved versions and integrity changes. Restore the prior files together to roll back.
 
 Run `pnpm permissions list` and inspect new requests before approving anything. Unreviewed dependency builds fail installation. Package skills stay unlinked without approval. The template needs neither capability and explicitly declines the skills shipped by React Router. If a product needs one, review the script or skill content and its effects. Explain why in the change and require human review of the exact package version and capability under `permissions`. Select individual skills by name. Never grant permissions to clear a prompt.
