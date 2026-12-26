@@ -3,11 +3,13 @@ import { join } from 'node:path';
 import { expect } from '@playwright/test';
 
 export function expectDispatch({
+  connected = [],
   edit,
   visits,
   table,
   virtual,
 }: {
+  connected?: string[];
   edit: boolean;
   visits: boolean;
   table: boolean;
@@ -54,4 +56,21 @@ export function expectDispatch({
   expect(scripts.includes('Review selected orders')).toBe(table);
   expect(styles.includes('.queue-virtual')).toBe(virtual);
   expect(scripts.includes('Tab through orders')).toBe(virtual);
+  for (const [feature, platform, marker] of [
+    ['locale', 'catalog', 'dispatch.locale'],
+    ['upload', 'upload', 'X-Upload-ID'],
+    ['download', 'download', 'report-42.txt'],
+    ['stream', 'event-stream', 'orders-changed'],
+    ['presence', 'presence', '/api/presence'],
+    ['diagnostics', 'diagnostics', '/api/diagnostics'],
+  ] as const) {
+    const enabled = connected.includes(feature);
+    expect(modules.includes(`/platform/${platform}.ts`), feature).toBe(enabled);
+    expect(scripts.includes(marker), feature).toBe(enabled);
+    if (feature !== 'locale') expect(modules.includes(`/product/${feature}.tsx`), feature).toBe(enabled);
+  }
+  const localized = connected.includes('locale');
+  for (const part of ['/product/de.ts', 'i18next']) expect(modules.includes(part), part).toBe(localized);
+  expect(styles.includes('.language')).toBe(localized);
+  expect(scripts.includes('Arbeitsaufträge')).toBe(localized);
 }

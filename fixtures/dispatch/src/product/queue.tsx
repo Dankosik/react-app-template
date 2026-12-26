@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { z } from 'zod';
+import { useLocale } from './locale';
 import { type OrderQuery, orderFailure } from './orders';
 import { QueueList } from './queue-rows';
 import { queueViews } from './queue-views';
@@ -49,6 +50,7 @@ type Props = {
 const from = '/protected/workspaces/$workspace/orders';
 
 export function Queue({ principal, workspace, query, onLoss }: Props) {
+  const { t, locale, matches } = useLocale();
   const search = useSearch({ from });
   const navigate = useNavigate({ from: '/workspaces/$workspace/orders' });
   const router = useRouter();
@@ -76,6 +78,7 @@ export function Queue({ principal, workspace, query, onLoss }: Props) {
   });
   const restore = returnTarget?.href === router.state.location.href ? returnTarget.number : undefined;
   const pendingFocus = useRef<string | undefined>(restore && `order-${restore}`);
+  const count = data && `${data.total.toLocaleString(locale)} ${matches(data.total)}`;
   const pages = data && Math.max(1, Math.ceil(data.total / size));
   const outOfRange = pages !== undefined && page > pages;
   useEffect(() => {
@@ -108,7 +111,7 @@ export function Queue({ principal, workspace, query, onLoss }: Props) {
 
   return (
     <>
-      <h1>Pending orders</h1>
+      <h1>{t('Pending orders')}</h1>
       <form
         className="queue-filters"
         onSubmit={event => {
@@ -121,30 +124,30 @@ export function Queue({ principal, workspace, query, onLoss }: Props) {
         }}
       >
         <label>
-          Order number prefix
+          {t('Order number prefix')}
           <input
             type="text"
             inputMode="numeric"
             autoComplete="off"
             pattern="[1-9][0-9]{0,8}"
-            title="Enter up to nine digits, starting with 1–9."
+            title={t('Enter up to nine digits, starting with 1–9.')}
             value={draft}
             onChange={event => setDraft(event.target.value)}
           />
         </label>
         <label>
-          Priority
+          {t('Priority')}
           <select key={priority} name="priority" defaultValue={priority ?? ''}>
-            <option value="">All priorities</option>
-            <option value="normal">Normal</option>
-            <option value="urgent">Urgent</option>
+            <option value="">{t('All priorities')}</option>
+            <option value="normal">{t('Normal')}</option>
+            <option value="urgent">{t('Urgent')}</option>
           </select>
         </label>
-        <button type="submit">Apply filters</button>
+        <button type="submit">{t('Apply filters')}</button>
       </form>
       <div className="actions queue-options">
         <label>
-          Order by
+          {t('Order by')}
           <select
             value={sort ?? ''}
             onChange={event => {
@@ -152,22 +155,22 @@ export function Queue({ principal, workspace, query, onLoss }: Props) {
               change({ sort: value === 'asc' || value === 'desc' ? value : undefined });
             }}
           >
-            <option value="">Order number</option>
-            <option value="desc">Urgent first</option>
-            <option value="asc">Normal first</option>
+            <option value="">{t('Order number')}</option>
+            <option value="desc">{t('Urgent first')}</option>
+            <option value="asc">{t('Normal first')}</option>
           </select>
         </label>
         {queueViews.length > 0 && (
           <label>
-            View
+            {t('View')}
             <select
               value={view?.id ?? ''}
               onChange={event => change({ view: event.target.value || undefined, size: undefined })}
             >
-              <option value="">Paged list</option>
+              <option value="">{t('Paged list')}</option>
               {queueViews.map(option => (
                 <option key={option.id} value={option.id}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
@@ -182,38 +185,38 @@ export function Queue({ principal, workspace, query, onLoss }: Props) {
             void result.refetch();
           }}
         >
-          {result.isError ? 'Try again' : 'Refresh'}
+          {t(result.isError ? 'Try again' : 'Refresh')}
         </button>
       </div>
       {result.isError && (
-        <p role="alert">{data ? 'Couldn’t refresh the queue.' : 'Couldn’t load the queue.'}</p>
+        <p role="alert">{t(data ? 'Couldn’t refresh the queue.' : 'Couldn’t load the queue.')}</p>
       )}
       <p id="queue-results" tabIndex={-1} role="status">
         {data
           ? !data.available
-            ? 'No orders in this workspace.'
+            ? t('No orders in this workspace.')
             : !data.total
-              ? 'No matching orders.'
+              ? t('No matching orders.')
               : outOfRange
-                ? `Page ${page} is no longer available. ${data.total} matching orders.`
-                : `${data.total} matching ${data.total === 1 ? 'order' : 'orders'} · Page ${page} of ${pages}`
+                ? `${t('Page')} ${page} ${t('is no longer available.')} ${count}.`
+                : `${count} · ${t('Page')} ${page} ${t('of')} ${pages}`
           : result.isFetching
-            ? 'Loading queue…'
+            ? t('Loading queue…')
             : null}
       </p>
       {outOfRange && (
         <button type="button" id="last-page" onClick={() => change({ page: pages }, true)}>
-          Go to page {pages}
+          {t('Go to page')} {pages}
         </button>
       )}
       {data && data.total > 0 && !outOfRange && (
         <>
-          <nav aria-label="Queue pages">
+          <nav aria-label={t('Queue pages')}>
             <button type="button" disabled={page === 1} onClick={() => change({ page: page - 1 })}>
-              Previous page
+              {t('Previous page')}
             </button>
             <button type="button" disabled={page === pages} onClick={() => change({ page: page + 1 })}>
-              Next page
+              {t('Next page')}
             </button>
           </nav>
           <Rows

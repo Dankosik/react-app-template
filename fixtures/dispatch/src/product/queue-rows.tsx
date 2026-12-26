@@ -1,5 +1,6 @@
 import { Link, useRouter } from '@tanstack/react-router';
 import type { ComponentType } from 'react';
+import { useLocale } from './locale';
 import type { Order, OrderQuery } from './orders';
 import { sessionQuery } from './session';
 
@@ -18,6 +19,7 @@ export type QueueView = {
 };
 
 export function OrderLink({ order: { workspace, number } }: { order: Order }) {
+  const { t } = useLocale();
   const router = useRouter();
   return (
     <Link
@@ -32,17 +34,18 @@ export function OrderLink({ order: { workspace, number } }: { order: Order }) {
           returnFocus.current = { href: router.state.location.href, number, principal: session.principal };
       }}
     >
-      Open order {number}
+      {t('Open order')} {number}
     </Link>
   );
 }
 
 export function QueueList({ items }: QueueRows) {
+  const { t } = useLocale();
   return (
     <ol className="queue-list">
       {items.map(order => (
         <li key={order.number}>
-          <OrderLink order={order} /> · {order.priority}
+          <OrderLink order={order} /> · {t(order.priority)}
           <div>{order.title}</div>
         </li>
       ))}

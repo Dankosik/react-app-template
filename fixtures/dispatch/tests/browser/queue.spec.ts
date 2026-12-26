@@ -113,11 +113,11 @@ test('editing the only matching order leaves a focused empty result and usable f
   await page.goBack();
   await expect(status(page)).toHaveText('No matching orders.');
   await expect(status(page)).toBeFocused();
-  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('checkbox')).toHaveCount(0);
   await page.getByRole('combobox', { name: 'Priority', exact: true }).selectOption('urgent');
   await button(page, 'Apply filters').press('Enter');
   await expect(rows(page)).toHaveText(['Open order 42']);
-  await expect(page.getByRole('checkbox')).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Select order 42' })).not.toBeChecked();
   expect(service.edits).toHaveLength(1);
 });
 
@@ -210,7 +210,7 @@ test('invalid input, out-of-range, no match and no available orders have usable 
     page,
     `${service.origin + queue}?page=-2&prefix=private&size=0&sort=invalid&priority=other&view=unknown`,
   );
-  await expect(status(page)).toHaveText('1001 matching orders · Page 1 of 41');
+  await expect(status(page)).toHaveText('1,001 matching orders · Page 1 of 41');
   await expect(rows(page).first()).toHaveText('Open order 42');
   const input = page.getByLabel('Order number prefix');
   await input.fill('private');

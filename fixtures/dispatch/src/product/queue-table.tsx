@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { useLocale } from './locale';
 import { OrderLink, type QueueRows } from './queue-rows';
 import './queue-table.css';
 
@@ -9,6 +10,7 @@ const sorting = {
 } as const;
 
 export function QueueTable({ items, sort, onSort }: QueueRows) {
+  const { t, locale } = useLocale();
   const priority = sorting[sort ?? 'none'];
   const [selected, setSelected] = useState<string[]>([]);
   const sortButton = useRef<HTMLButtonElement>(null);
@@ -23,11 +25,13 @@ export function QueueTable({ items, sort, onSort }: QueueRows) {
 
   return (
     <div className="queue-table">
-      <output>{review.length} selected on this page</output>
+      <output>
+        {review.length.toLocaleString(locale)} {t('selected on this page')}
+      </output>
       <details>
-        <summary>Review selected orders</summary>
+        <summary>{t('Review selected orders')}</summary>
         {review.length ? (
-          <ul aria-label="Selected orders">
+          <ul aria-label={t('Selected orders')}>
             {review.map(order => (
               <li key={order.number}>
                 {order.workspace} / {order.number}
@@ -35,23 +39,23 @@ export function QueueTable({ items, sort, onSort }: QueueRows) {
             ))}
           </ul>
         ) : (
-          <p>Use the checkboxes to select orders on this page.</p>
+          <p>{t('Use the checkboxes to select orders on this page.')}</p>
         )}
       </details>
       <table>
-        <caption>Work orders</caption>
+        <caption>{t('Work orders')}</caption>
         <thead>
           <tr>
-            <th scope="col">Order</th>
+            <th scope="col">{t('Order')}</th>
             <th scope="col" aria-sort={priority.aria}>
               <button
                 type="button"
                 ref={sortButton}
                 id="sort-priority"
-                aria-label="Sort by priority"
+                aria-label={t('Sort by priority')}
                 onClick={() => onSort(priority.next)}
               >
-                Priority <span aria-hidden="true">{priority.icon}</span>
+                {t('Priority')} <span aria-hidden="true">{priority.icon}</span>
               </button>
             </th>
           </tr>
@@ -62,7 +66,7 @@ export function QueueTable({ items, sort, onSort }: QueueRows) {
               <th scope="row">
                 <input
                   type="checkbox"
-                  aria-label={`Select order ${order.number}`}
+                  aria-label={`${t('Select order')} ${order.number}`}
                   checked={selected.includes(order.number)}
                   onChange={event => {
                     setSelected(
@@ -75,7 +79,7 @@ export function QueueTable({ items, sort, onSort }: QueueRows) {
                 <OrderLink order={order} />
                 <div>{order.title}</div>
               </th>
-              <td>{order.priority}</td>
+              <td>{t(order.priority)}</td>
             </tr>
           ))}
         </tbody>

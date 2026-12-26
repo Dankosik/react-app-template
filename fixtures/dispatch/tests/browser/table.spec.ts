@@ -66,7 +66,7 @@ test('selection belongs to one page, submitted filter and workspace', async ({ p
   await page.getByLabel('Order number prefix').fill('4');
   await expect(order).toBeChecked();
   await button(page, 'Apply filters').press('Enter');
-  await expect(page.getByRole('checkbox')).toHaveCount(1);
+  await expect(page.getByRole('table').getByRole('checkbox')).toHaveCount(1);
   await expect(order).not.toBeChecked();
   await order.press('Space');
   await page.getByRole('link', { name: 'South' }).press('Enter');

@@ -30,6 +30,8 @@ The [browser journeys](../fixtures/dispatch/tests/browser/) open `/workspaces/no
 2. Bind `createClient<paths>` as in [orders.ts](../fixtures/dispatch/src/product/orders.ts). Pass the method, typed path parameters, headers and Fetch options directly. [readApi](../src/platform/read-api.ts) accepts a request using the combined signal, a runtime decoder and a deadline. It accepts `application/json` and the declared success status, which defaults to 200. Only the visit request opts into 202. Dispatch also verifies the requested workspace and number. Its problem decoder requires the documented HTTP status, matching body status, code and title shape. Unknown replies, transport failure, cancellation and timeout stay distinct. Show product copy only.
 3. Use the [public status test](../fixtures/dispatch/tests/orders.test.ts) to start without a session. For simple static reads, keep [readJson](../src/platform/read-json.ts). The typed client, code generator and test service can all be [removed](building-an-app.md#try-the-replacement-before-adopting-it).
 
+The OpenAPI schema covers the typed JSON client. Dispatch also has [optional integrations](building-an-app.md#choose-dispatch-integrations) with their own wire and lifecycle contracts. The same loopback gateway handles attachment bodies, seeded reports, event streams, room upgrades and consented reports. The static server alone provides none of these endpoints.
+
 ## Sessions and visibility
 
 The server owns identity and checks resource permissions on every protected operation. A browser session integration can use an opaque, host-only, Secure, HttpOnly cookie. The service must also enforce its origin and CSRF policy. Keep access and refresh tokens out of JavaScript storage.

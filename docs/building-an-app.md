@@ -30,9 +30,26 @@ To try another product, copy `fixtures/minimal/` to `fixtures/<name>/`, replace 
 
 For a service-backed product, follow the [Dispatch adoption path](service-contracts.md#exercise-a-protected-read). Its [action imports](../fixtures/dispatch/src/product/actions.tsx) show where the product chooses its editing and visit capabilities. Compare the [editor alone](../fixtures/dispatch-edit/src/product/actions.tsx) and [ordinary reads with a local note](../fixtures/dispatch-readonly/src/product/actions.tsx). Each version uses the same order reader and sign-in flow. The [fixture checks](development/contributing.md#run-a-single-product) build and run all three.
 
-To omit a capability, remove its import, state and JSX together. Delete the unused feature source, including its CSS, tests and platform helpers. Remove `@tanstack/react-form` once the last complex editor is gone. Simple forms can keep native controls and React state. If retiring Dispatch, remove its controls, generation and drift scripts, fixture checks, the control copy logic in `scripts/check-fixture.mjs` and the generated file exclusion in `biome.json`. Drop `openapi-typescript` and `openapi-fetch` when no remaining product uses them. Proofroom and Minimal import none of this wiring.
+To omit a capability, remove its import, state and JSX together. Delete the unused feature source, including its CSS, tests and platform helpers. Remove `@tanstack/react-form` once the last complex editor is gone. Simple forms can keep native controls and React state. If retiring Dispatch, remove its controls, generation and drift scripts, fixture checks, `scripts/dispatch-controls.mjs`, the control copy logic in `scripts/check-fixture.mjs` and the generated file exclusion in `biome.json`. Drop `openapi-typescript` and `openapi-fetch` when no remaining product uses them. Proofroom and Minimal import none of this wiring.
 
 For [server-paged navigation](service-contracts.md#open-a-shared-queue), copy the route, scoped query and ordinary list pattern. Choose the fields that can safely travel in a link. The [read-only control](../fixtures/dispatch-readonly/src/product/queue-views.ts) uses just the ordinary list. The [editor control](../fixtures/dispatch-edit/src/product/queue-views.ts) adds the table. Remove either renderer by deleting its import and entry in [the full product](../fixtures/dispatch/src/product/queue-views.ts), its TSX, CSS and dedicated tests. Drop `@tanstack/react-virtual` when the last virtual view is gone. Update the build assertions to match and verify the ordinary route directly.
+
+## Choose Dispatch integrations
+
+Start from the [basic composition](../fixtures/dispatch-controls/basic.tsx) and [English copy](../fixtures/dispatch-english/src/product/locale.tsx). Compare the [connected product](../fixtures/dispatch/src/product/integrations.tsx) with each [single addition](../fixtures/dispatch-controls/). These imports belong to Dispatch. A different product can use each platform function directly.
+
+| Guide | Reuse | Supply in the product and service |
+| --- | --- | --- |
+| [Localization](localization.md) | Isolated i18next catalog and form message rendering | Languages, messages, preference, fallback and display conventions |
+| [Upload](upload.md) | One active raw file POST, cancellation and receipt handling | Format and size checks, authorization, duplicate policy and reconciliation |
+| [Download](download.md) | Bounded file validation and browser handoff | Allowed bytes, media type, filename and authority |
+| [Order stream](stream.md) | EventSource lifetime and retry budget | Scoped notifications and which authorized snapshots to refresh |
+| [Presence](presence.md) | WebSocket lifetime, renewal and reconnect | Room membership, message validation, expiry and display labels |
+| [Diagnostics](diagnostics.md) | Limited first-party reports | Consent, categories, release, destination and retention |
+
+Omit a tool by removing its import and JSX from the composition. Omit the stream or diagnostics by dropping its import and property there. Remove the corresponding [German messages](../fixtures/dispatch/src/product/integrations-de.ts), dedicated handlers, tests and unused dependencies. The [English-only variant](localization.md#check-both-paths) drops the second catalog entirely. The reference test service supports every variant on loopback. It never ships to browsers. Remove `ws` and `@types/ws` when retiring its presence endpoint. Remove `i18next` together with the catalog helper and tests after the last localized product is gone.
+
+To try the [combined journey](../fixtures/dispatch/tests/browser/integrations.spec.ts), build Dispatch and run `pnpm exec playwright test -c .fixtures/dispatch integrations.spec.ts --debug`. Open South 42 in German, enable reports, watch orders, join the room and attach a PNG. A second browser joins as Blair and edits the order. The seeded report stays independent of that edit and attachment. During a stream interruption the local receiver sees a category, release and new reference. Switching workspace retires pending work and connections. Joining or watching again is explicit.
 
 ## Verify a second service
 

@@ -1,9 +1,11 @@
 import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useLocale } from './locale';
 import { OrderLink, type QueueRows } from './queue-rows';
 import './queue-virtual.css';
 
 export function QueueVirtual({ items, restore }: QueueRows) {
+  const { t } = useLocale();
   const viewport = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(restore);
   const current = items.findIndex(order => order.number === active);
@@ -66,11 +68,15 @@ export function QueueVirtual({ items, restore }: QueueRows) {
 
   return (
     <>
-      <p>Tab through orders. On an order link, use Home or End to jump to the first or last on this page.</p>
+      <p>
+        {t(
+          'Tab through orders. On an order link, use Home or End to jump to the first or last on this page.',
+        )}
+      </p>
       <div className="queue-virtual" ref={viewport}>
         <ol
           className="queue-list"
-          aria-label="Orders on this page"
+          aria-label={t('Orders on this page')}
           style={{ height: list.getTotalSize() }}
           onKeyDown={event => {
             if (event.key !== 'Home' && event.key !== 'End') return;
@@ -95,7 +101,7 @@ export function QueueVirtual({ items, restore }: QueueRows) {
                 style={{ top: row.start }}
                 onFocus={() => setActive(order.number)}
               >
-                <OrderLink order={order} /> · {order.priority}
+                <OrderLink order={order} /> · {t(order.priority)}
                 <div>{order.title}</div>
               </li>
             );

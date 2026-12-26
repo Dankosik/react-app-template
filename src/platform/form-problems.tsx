@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 // Use stable control identities here, even if the form library uses positional paths.
 export type FormProblem = { control?: string; message: string };
 
-export function useFormProblems(correction: string) {
+export function useFormProblems(correction: string, describe = (message: string) => message) {
   const form = useRef<HTMLFormElement>(null);
   const summary = useRef<HTMLParagraphElement>(null);
   const id = useId();
@@ -27,17 +27,18 @@ export function useFormProblems(correction: string) {
     },
     field(control: string) {
       const index = issues.findIndex(issue => issue.control === control);
+      const problem = issues[index];
       const description = `${id}-error-${index}`;
       return {
-        attributes: index < 0 ? {} : ({ 'aria-invalid': true, 'aria-describedby': description } as const),
-        error: index < 0 ? null : <span id={description}>{issues[index]?.message}</span>,
+        attributes: problem ? ({ 'aria-invalid': true, 'aria-describedby': description } as const) : {},
+        error: problem && <span id={description}>{describe(problem.message)}</span>,
       };
     },
     summary: issues.length > 0 && (
       <p role="alert" ref={summary} tabIndex={-1}>
         {issues
           .filter(issue => !issue.control)
-          .map(issue => issue.message)
+          .map(issue => describe(issue.message))
           .join(' ') || correction}
       </p>
     ),
