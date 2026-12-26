@@ -80,6 +80,38 @@ test('narrow keyboard edit preserves field identity through reordering, rejectio
   await expect(second.getByLabel('End')).toHaveValue('08:45');
 });
 
+test.describe('mobile editor', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 320, height: 640 } });
+
+  test('tap to correct a rejected window and confirm one save', async ({ page, service }) => {
+    await page.goto(service.origin + north);
+    await button(page, 'Sign in as Alex').tap();
+    await button(page, 'Edit order').tap();
+    const start = row(page, 1).getByLabel('Start');
+    const submit = button(page, 'Save changes');
+    await start.tap();
+    await start.fill('07:30');
+    const rejection = page.waitForResponse(response => response.request().method() === 'PUT');
+    await submit.tap();
+    expect((await rejection).status()).toBe(422);
+    await expect(start).toHaveAccessibleDescription('Start at or after 08:00.');
+    await expect(start).toBeFocused();
+    await expect(start).toBeInViewport();
+    await expect(start).toHaveValue('07:30');
+    expect(writes(service)).toHaveLength(1);
+    expect(service.edits).toHaveLength(0);
+
+    await start.tap();
+    await start.fill('08:15');
+    await expect(start).not.toHaveAttribute('aria-invalid');
+    await submit.tap();
+    await expect(page.getByText('Order saved.')).toBeVisible();
+    await expect(button(page, 'Edit order')).toBeFocused();
+    expect(writes(service)).toHaveLength(2);
+    expect(service.edits.map(edit => edit.windows[0]?.start)).toEqual(['08:15']);
+  });
+});
+
 test('Escape and Cancel confirm dirty discard and return focus', async ({ page, service }) => {
   await open(page, service);
   const trigger = button(page, 'Edit order');
