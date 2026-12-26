@@ -27,7 +27,7 @@ Compare reported IDs by package across revisions. Record newly affected packages
 ## Evidence and limits
 
 * GitHub Dependency Review returned HTTP 403 for changed and unchanged lockfiles with the available access. The repository SBOM request returned 404. Hosted coverage and workflow token access remain unverified.
-* With **synthetic data only**, offline OSV-Scanner 2.8.1 read all 192 resolved package versions at `7609bd8`, including pnpm 12.30.1, React 19.3.1, Vite 8.4.6 and openapi-typescript 7.13.0. Comparing `f564c5f` to `a99a897` added only `@types/ws@8.18.2`, `i18next@27.2.17` and `ws@8.23.4`. Both reports exited 1. A React test marker persisted and only the i18next marker was new. From `a99a897` to `bfb3f17` both lists and markers stayed identical.
+* With **synthetic data only**, offline OSV-Scanner 2.8.1 read all 192 resolved package versions from the lockfile at `4ef038d`, including pnpm 12.30.1, React 19.3.1, Vite 8.4.6 and openapi-typescript 7.13.0. Comparing `f564c5f` to `a99a897` added only `@types/ws@8.18.2`, `i18next@27.2.17` and `ws@8.23.4`. Both reports exited 1. A React test marker persisted and only the i18next marker was new. From `a99a897` to `bfb3f17` both lists and markers stayed identical.
 * A no-match control exited 0. Missing and malformed lockfiles each exited 127. A missing offline database also exited 127 despite producing an inventory. These controls establish local extraction and comparison only.
 
 Before enabling enforcement on pull requests, repeat the controls in the read-only verification job, confirm an approved data source and agree how to handle new findings. Keep a single review mechanism.
