@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { createServer, get, type ServerResponse } from 'node:http';
+import { get, type ServerResponse } from 'node:http';
 import { json } from 'node:stream/consumers';
 import { z } from 'zod';
 import type { components } from '../../src/product/dispatch';
+import { type LoopbackHandler, withLoopback } from '../platform/loopback';
 import { attachmentRecords } from './attachments';
 import { diagnosticSink } from './diagnostics';
 import { editBody, validateEdit, visitBody, visitRecords } from './operations';
@@ -175,7 +175,7 @@ export async function withDispatch(run: (service: Dispatch) => Promise<void>, st
   const stream = orderStream();
   const diagnostics = diagnosticSink();
   const revoked = new Set<string>();
-  const server = createServer(async (request, response) => {
+  const handle: LoopbackHandler = async (request, response, origin) => {
     const path = request.url?.split('?')[0] ?? '/';
     if (!/^\/(api|auth)(\/|$)/.test(path)) {
       if (!staticOrigin || request.method !== 'GET') return response.writeHead(404).end();
@@ -376,54 +376,48 @@ export async function withDispatch(run: (service: Dispatch) => Promise<void>, st
       if (revoked.has(`${workspace}/${number}`)) return send(403);
     }
     return send(202, { receipt: records.accept(attempt) });
-  });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Expected TCP');
-  const origin = `http://127.0.0.1:${address.port}`;
-  const presence = attachPresence(server, origin, (cookies, { principal, workspace, number }) => {
-    const key = sessionKey(cookies);
-    if (!key || sessions.get(key) !== principal) return 4401;
-    if (!canAccess(principal, workspace)) return 4403;
-    if (revoked.has(`${workspace}/${number}`)) return 4403;
-    if (!orders.some(order => order.workspace === workspace && order.number === number)) return 4403;
-    return undefined;
-  });
-  try {
-    await run({
-      presence: presence.controls,
-      origin,
-      requests,
-      decisions,
-      edits,
-      ...records.controls,
-      attachments: files.attachments,
-      receiving: files.receiving,
-      stream: stream.controls,
-      diagnostics: diagnostics.controls,
-      nextReply: reply => replies.push(reply),
-      expire: () => {
-        for (const key of sessions.keys()) stream.retire(key);
-        sessions.clear();
-      },
-      revoke: (workspace, number) => {
-        revoked.add(`${workspace}/${number}`);
-        stream.changed(workspace);
-      },
-      rename: (workspace, number, title) => {
-        const order = orders.find(item => item.workspace === workspace && item.number === number);
-        if (!order) throw new Error('Unknown order');
-        order.title = title;
-        order.version++;
-        if (!revoked.has(`${workspace}/${number}`)) stream.changed(workspace);
-      },
-    });
-  } finally {
-    presence.close();
-    const closed = once(server, 'close');
-    server.close();
-    server.closeAllConnections();
-    await closed;
-  }
+  };
+  let presence: ReturnType<typeof attachPresence>;
+  await withLoopback(
+    handle,
+    async (origin, server) => {
+      presence = attachPresence(server, origin, (cookies, { principal, workspace, number }) => {
+        const key = sessionKey(cookies);
+        if (!key || sessions.get(key) !== principal) return 4401;
+        if (!canAccess(principal, workspace)) return 4403;
+        if (revoked.has(`${workspace}/${number}`)) return 4403;
+        if (!orders.some(order => order.workspace === workspace && order.number === number)) return 4403;
+        return undefined;
+      });
+      await run({
+        presence: presence.controls,
+        origin,
+        requests,
+        decisions,
+        edits,
+        ...records.controls,
+        attachments: files.attachments,
+        receiving: files.receiving,
+        stream: stream.controls,
+        diagnostics: diagnostics.controls,
+        nextReply: reply => replies.push(reply),
+        expire: () => {
+          for (const key of sessions.keys()) stream.retire(key);
+          sessions.clear();
+        },
+        revoke: (workspace, number) => {
+          revoked.add(`${workspace}/${number}`);
+          stream.changed(workspace);
+        },
+        rename: (workspace, number, title) => {
+          const order = orders.find(item => item.workspace === workspace && item.number === number);
+          if (!order) throw new Error('Unknown order');
+          order.title = title;
+          order.version++;
+          if (!revoked.has(`${workspace}/${number}`)) stream.changed(workspace);
+        },
+      });
+    },
+    () => presence?.close(),
+  );
 }

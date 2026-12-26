@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { createServer, get } from 'node:http';
+import { get } from 'node:http';
 import { json } from 'node:stream/consumers';
 import { z } from 'zod';
 import { day, type Proposal, proposal, type Reservation, sameSlot } from '../../src/product/contract';
+import { type LoopbackHandler, withLoopback } from '../platform/loopback';
 
 const buildings = {
   quay: [
@@ -35,7 +35,8 @@ export async function withRooms(run: (rooms: Rooms) => Promise<void>, staticOrig
   const receipts = new Map<string, { payload: string; decision: Decision }>();
   const records: Reservation[] = [];
   const commits: Reservation[] = [];
-  const server = createServer(async (request, response) => {
+  let rooms: Rooms;
+  const handle: LoopbackHandler = async (request, response, origin) => {
     const { pathname, searchParams } = new URL(request.url ?? '/', origin);
     const post = request.method === 'POST';
     if (!pathname.startsWith('/api/')) {
@@ -150,19 +151,9 @@ export async function withRooms(run: (rooms: Rooms) => Promise<void>, staticOrig
       return;
     }
     send(decision.status, decision.body);
-  });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Expected TCP');
-  const origin = `http://127.0.0.1:${address.port}`;
-  const rooms: Rooms = { origin, records, commits, attempts: [], loseNextReply: false, failNextRead: false };
-  try {
+  };
+  await withLoopback(handle, async origin => {
+    rooms = { origin, records, commits, attempts: [], loseNextReply: false, failNextRead: false };
     await run(rooms);
-  } finally {
-    const closed = once(server, 'close');
-    server.close();
-    server.closeAllConnections();
-    await closed;
-  }
+  });
 }
