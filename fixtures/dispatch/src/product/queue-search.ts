@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { OrderQuery } from './orders';
 import { queueViews } from './queue-views';
 
@@ -13,17 +13,15 @@ export const queueScreen = queryOptions({
   networkMode: 'always',
 });
 
+const viewId = z.string().check(z.refine(id => queueViews.some(view => view.id === id)));
+
 export const queueSearch = z.object({
-  page: z.int().positive().optional().catch(undefined),
-  prefix: z.int().positive().max(999999999).optional().catch(undefined),
-  priority: z.enum(['normal', 'urgent']).optional().catch(undefined),
-  sort: z.enum(['asc', 'desc']).optional().catch(undefined),
-  size: z.literal(500).optional().catch(undefined),
-  view: z
-    .string()
-    .refine(id => queueViews.some(view => view.id === id))
-    .optional()
-    .catch(undefined),
+  page: z.catch(z.optional(z.int().check(z.positive())), undefined),
+  prefix: z.catch(z.optional(z.int().check(z.positive(), z.lte(999999999))), undefined),
+  priority: z.catch(z.optional(z.enum(['normal', 'urgent'])), undefined),
+  sort: z.catch(z.optional(z.enum(['asc', 'desc'])), undefined),
+  size: z.catch(z.optional(z.literal(500)), undefined),
+  view: z.catch(z.optional(viewId), undefined),
 });
 export type Search = z.infer<typeof queueSearch>;
 

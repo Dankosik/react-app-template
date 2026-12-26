@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { ApiRequestError, requestApi } from '../platform/request-api';
 import type { components, operations, paths } from './dispatch';
 
@@ -15,18 +15,20 @@ type Options = { signal: AbortSignal; principal: components['schemas']['Principa
 
 const minute = z.iso.time({ precision: -1 });
 const contactWindow = z
-  .object({ id: z.string().min(1), start: minute, end: minute })
-  .refine(({ start, end }) => start < end);
+  .object({ id: z.string().check(z.minLength(1)), start: minute, end: minute })
+  .check(z.refine(({ start, end }) => start < end));
 
 export function order(workspace: string, number?: string) {
   return z.object({
     workspace: z.literal(workspace),
-    number: number === undefined ? z.string().regex(/^[1-9][0-9]*$/) : z.literal(number),
-    title: z.string().regex(/\S/),
-    location: z.string().min(1),
-    version: z.int().positive(),
+    number: number === undefined ? z.string().check(z.regex(/^[1-9][0-9]*$/)) : z.literal(number),
+    title: z.string().check(z.regex(/\S/)),
+    location: z.string().check(z.minLength(1)),
+    version: z.int().check(z.positive()),
     priority: z.enum(['normal', 'urgent']),
-    windows: contactWindow.array().refine(rows => new Set(rows.map(row => row.id)).size === rows.length),
+    windows: z
+      .array(contactWindow)
+      .check(z.refine(rows => new Set(rows.map(row => row.id)).size === rows.length)),
   });
 }
 
@@ -84,22 +86,24 @@ export function listOrders(
   const { page = 1, size = 25, prefix, priority } = query;
   const result = z
     .object({
-      items: order(path.workspace).array().max(size),
-      total: z.int().nonnegative(),
-      available: z.int().nonnegative(),
+      items: z.array(order(path.workspace)).check(z.maxLength(size)),
+      total: z.int().check(z.nonnegative()),
+      available: z.int().check(z.nonnegative()),
     })
-    .refine(({ items, total, available }) => {
-      const remaining = total - (page - 1) * size;
-      return (
-        total <= available &&
-        (prefix !== undefined || priority !== undefined || total === available) &&
-        items.length === Math.max(0, Math.min(size, remaining)) &&
-        new Set(items.map(item => item.number)).size === items.length &&
-        items.every(
-          item => (!prefix || item.number.startsWith(prefix)) && (!priority || item.priority === priority),
-        )
-      );
-    });
+    .check(
+      z.refine(({ items, total, available }) => {
+        const remaining = total - (page - 1) * size;
+        return (
+          total <= available &&
+          (prefix !== undefined || priority !== undefined || total === available) &&
+          items.length === Math.max(0, Math.min(size, remaining)) &&
+          new Set(items.map(item => item.number)).size === items.length &&
+          items.every(
+            item => (!prefix || item.number.startsWith(prefix)) && (!priority || item.priority === priority),
+          )
+        );
+      }),
+    );
   return requestApi(
     signal =>
       client.GET('/api/workspaces/{workspace}/orders', {

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { watchPresence } from '../platform/presence';
 import { useLocale } from './locale';
 import type { Principal } from './session';
@@ -20,7 +20,7 @@ export function Presence({ order: { workspace, number }, principal, onLoss }: Or
       number: z.literal(number),
       viewers: z
         .array(z.enum(['alex', 'blair']))
-        .refine(people => people.includes(principal) && new Set(people).size === people.length),
+        .check(z.refine(people => people.includes(principal) && new Set(people).size === people.length)),
     });
     return watchPresence({
       url: '/api/presence',

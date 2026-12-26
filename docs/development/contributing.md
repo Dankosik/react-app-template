@@ -42,6 +42,12 @@ The read-only and editor controls replace `actions.tsx`, `queue-views.ts` and `q
 
 `pnpm check:fixtures` starts with `pnpm check:dispatch` to detect stale wire declarations. Run `pnpm generate:dispatch` after changing the service schema and check the Dispatch build for incompatible consumers. Each Vite build writes a local `.checks/modules.txt` beside `dist/`. The static product tests inspect this list, including lazy chunks, the published files and browser traffic. Keep these directories together for local checks and ship only `dist/`. Dispatch and Rooms disable Playwright tracing for session journeys because traces can capture cookies and typed notes. Use only disposable test data even when investigating a failure locally.
 
+## Check browser validators
+
+The [Vite plugin](../../vite.config.ts) checks the module IDs in every JavaScript chunk, including dynamic imports. If the build reports `includes classic Zod`, follow the named module back to the importing code or dependency. Use [Zod Mini](../building-an-app.md#decode-browser-inputs) in browser code. When upgrading Zod, verify the package layout against this check.
+
+To exercise the failure, run `pnpm check:fixture minimal` and append `void import('zod').then(z => z.string().parse('ok'));` to `.fixtures/minimal/src/main.tsx`. Run `pnpm exec vite build .fixtures/minimal` and expect the deferred chunk to fail the check. Run `pnpm check:fixture minimal` again to restore the disposable copy.
+
 ## Exercise a release change
 
 The full Dispatch fixture builds A and a disposable B under `.fixtures/dispatch/.checks/release-b/`. The plural fixture commands in CI include both the build and the browser exercise. Use the same commands locally or focus on a single journey after building.

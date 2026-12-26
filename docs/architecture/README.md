@@ -62,7 +62,7 @@ A single application and package is sufficient for the reference product. Extrac
 | --- | --- | --- |
 | React, strict TypeScript and Vite | Standard browser output, typed component boundaries and a development server with no production Node dependency | Essential content must arrive before JavaScript, or measured startup costs justify another rendering strategy |
 | TanStack Router and Query | A typed route can start loading before its screen renders, while one cache handles subscriptions and freshness | A feature needs a different data model such as a persistent offline replica |
-| Zod at external boundaries | Untrusted parameters and data can be decoded into explicit application values | The service contract supplies an equivalent maintained runtime decoder |
+| [Zod Mini](../building-an-app.md#decode-browser-inputs) at browser boundaries | Decode untrusted inputs while letting the bundler drop unused validators | The service contract supplies an equivalent maintained runtime decoder |
 | Tailwind and Base UI | Product-owned styles with tested interaction primitives for complex controls | A native control covers the whole interaction or a product already owns an accessible equivalent |
 | Biome, Vitest and Playwright with axe | Check source, exercise real I/O and verify built journeys with a browser | A failure requires another environment, device, assistive technology or live service |
 | Caddy and an optional container | Reproduce routing, response headers and cache behavior locally | The deployment platform can serve the same artifact and preserve those guarantees |

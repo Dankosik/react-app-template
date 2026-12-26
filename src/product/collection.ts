@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { readJson } from '../platform/read-json';
 import catalogUrl from './prints.json?url&no-inline';
 
@@ -10,20 +10,20 @@ export const labels = { pending: 'Pending', approved: 'Approved', changes: 'Chan
   string
 >;
 
-const review = z.object({ status, note: z.string().max(800) });
+const review = z.object({ status, note: z.string().check(z.maxLength(800)) });
 export type Review = z.infer<typeof review>;
 
 const catalog = z
   .array(
     z.object({
-      id: z.string().min(1),
-      title: z.string().min(1),
+      id: z.string().check(z.minLength(1)),
+      title: z.string().check(z.minLength(1)),
       size: z.string(),
       art: z.enum(['solar', 'flow', 'fold', 'leaf', 'offset', 'hills', 'tile', 'beam']),
       status,
     }),
   )
-  .refine(rows => new Set(rows.map(row => row.id)).size === rows.length);
+  .check(z.refine(rows => new Set(rows.map(row => row.id)).size === rows.length));
 
 export type Print = z.infer<typeof catalog>[number] & Review;
 
