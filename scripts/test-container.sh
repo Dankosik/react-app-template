@@ -4,7 +4,8 @@ set -eu
 name="app-$1"
 image="app:$1"
 cleanup() {
-  docker rm -fv "$name"
+  # A failed run may not have created a container. Still remove its image tag.
+  docker rm -fv "$name" || echo "Could not remove $name" >&2
   docker image rm "$image"
 }
 trap cleanup EXIT
