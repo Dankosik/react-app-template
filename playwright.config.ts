@@ -20,7 +20,8 @@ export default defineConfig({
       name: 'synthetic',
       grep: traceSafe,
       outputDir: resolve('test-results/synthetic'),
-      use: { trace: 'retain-on-failure' },
+      // Source files and failure reports can include adjacent private tests.
+      use: { trace: { mode: 'retain-on-failure', sources: false, attachments: false } },
     },
   ],
   webServer: {
