@@ -4,6 +4,7 @@
   "files": { "includes": ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,css,json,jsonc}"] },
   "linter": {
     "rules": {
+      "preset": "recommended",
       "correctness": {
         "noReactPropAssignments": "error",
         "noUndeclaredDependencies": "error"
