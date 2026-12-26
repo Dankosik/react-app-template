@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { FormProblem } from '../platform/form-problems';
 import { requestApi } from '../platform/request-api';
 import type { components } from './dispatch';
-import { client, type Order, order, orderFailure, problem, problemBody } from './orders';
+import { accessLoss, client, type Order, order, orderFailure, problem } from './orders';
 import { orderQueries } from './reads';
 import type { OrderActions } from './work-order';
 
@@ -31,8 +31,7 @@ export function validate(edit: Edit) {
   return issues;
 }
 
-const validation = problemBody.extend({
-  code: z.literal('validation'),
+const validation = z.object({
   issues: z.array(z.object({ field: z.string(), row: z.string().optional(), message: z.string() })).min(1),
 });
 
@@ -44,25 +43,25 @@ export class EditProblem extends Error {
 
 export class Conflict extends Error {}
 
-function editProblem(status: number, body: unknown, edit: Edit) {
-  const result = problemBody.safeParse(body);
-  if (!result.success || result.data.status !== status) return;
-  if (status === 412 && result.data.code === 'stale_version') return new Conflict();
-  if (status === 400 && result.data.code === 'invalid_request')
-    return new EditProblem([{ message: 'The service rejected this edit. Check the order details.' }]);
-  if (status !== 422) return problem(status, body);
-  const rejected = validation.safeParse(body);
-  if (!rejected.success) return;
-  return new EditProblem(
-    rejected.data.issues.map(({ field, row }) => {
-      if (field === 'title' && !row) return { control: 'title', message: 'Enter a title.' };
-      if (edit.windows.some(window => window.id === row)) {
-        if (field === 'start') return { control: `start/${row}`, message: 'Start at or after 08:00.' };
-        if (field === 'end') return { control: `end/${row}`, message: 'Choose a time after the start.' };
-      }
-      return { message: 'The service rejected another field. Check the order details.' };
-    }),
-  );
+export function editProblem(status: number, body: unknown, edit: Edit) {
+  return problem(status, body, code => {
+    if (status === 412 && code === 'stale_version') return new Conflict();
+    if (status === 400 && code === 'invalid_request')
+      return new EditProblem([{ message: 'The service rejected this edit. Check the order details.' }]);
+    if (status !== 422 || code !== 'validation') return;
+    const rejected = validation.safeParse(body);
+    if (!rejected.success) return;
+    return new EditProblem(
+      rejected.data.issues.map(({ field, row }) => {
+        if (field === 'title' && !row) return { control: 'title', message: 'Enter a title.' };
+        if (edit.windows.some(window => window.id === row)) {
+          if (field === 'start') return { control: `start/${row}`, message: 'Start at or after 08:00.' };
+          if (field === 'end') return { control: `end/${row}`, message: 'Choose a time after the start.' };
+        }
+        return { message: 'The service rejected another field. Check the order details.' };
+      }),
+    );
+  });
 }
 
 export async function saveOrder(
@@ -97,10 +96,8 @@ export async function saveOrder(
       problem: (status, data) => editProblem(status, data, body),
     },
   ).catch((error: unknown) => {
-    const reason = orderFailure(error);
-    if (authorized() && (reason === 'unauthenticated' || reason === 'forbidden')) {
-      onLoss(reason === 'unauthenticated' ? 'expired' : 'denied');
-    }
+    const loss = accessLoss(orderFailure(error));
+    if (authorized() && loss) onLoss(loss);
     throw error;
   });
   if (authorized()) {

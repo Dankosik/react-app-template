@@ -4,7 +4,7 @@ import { type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState }
 import { useFormProblems } from '../platform/form-problems';
 import { Conflict, type Edit, EditProblem, matches, saveOrder, validate } from './edit-order';
 import { useLocale } from './locale';
-import { orderFailure } from './orders';
+import { accessLoss, orderFailure } from './orders';
 import { orderQueries } from './reads';
 import type { OrderActions } from './work-order';
 import './editor.css';
@@ -161,7 +161,7 @@ function OrderForm({
       if (active.current) close('Order saved.');
     } catch (error) {
       if (!active.current) return;
-      if (orderFailure(error) === 'unauthenticated') {
+      if (accessLoss(orderFailure(error)) === 'expired') {
         setState(submitted);
       } else if (error instanceof EditProblem) {
         setState(submitted);

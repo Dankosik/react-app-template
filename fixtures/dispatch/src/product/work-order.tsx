@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { integrations } from './integrations';
 import { useLocale } from './locale';
-import { type Order, orderFailure } from './orders';
+import { accessLoss, type Order, orderFailure } from './orders';
 import { type Address, orderQueries } from './reads';
 import type { Principal } from './session';
 
@@ -27,11 +27,7 @@ export function WorkOrder({ principal, params, note, onEdit, onLoss, actions }: 
   const order = useQuery(queries.detail);
   const list = useQuery(queries.collection);
   const failures = [order.error, list.error].filter(Boolean).map(orderFailure);
-  const loss = failures.includes('unauthenticated')
-    ? 'expired'
-    : failures.includes('forbidden')
-      ? 'denied'
-      : null;
+  const loss = accessLoss(...failures);
   const withdraw = useEffectEvent(onLoss);
   useEffect(() => {
     if (loss) withdraw(loss);

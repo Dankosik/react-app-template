@@ -260,10 +260,10 @@ test('a late v2 confirmation cannot replace v3 when its refresh fails', async ({
   expect(writes(service)).toHaveLength(2);
 });
 
-for (const destination of ['same visit', 'new workspace']) {
+for (const destination of ['same visit', 'new workspace', 'new account']) {
   test(`a late denial withdraws only the original scope · ${destination}`, async ({ page, service }) => {
-    await open(page, service);
-    await title(page).fill('North draft');
+    await open(page, service, destination === 'new account' ? south : north);
+    await title(page).fill('First draft');
     const gate = hold();
     service.nextReply({ method: 'PUT', fault: 'forbidden', waitFor: gate.pending });
     const response = page.waitForResponse(response => response.request().method() === 'PUT');
@@ -275,11 +275,15 @@ for (const destination of ['same visit', 'new workspace']) {
     if (destination === 'new workspace') {
       await page.getByRole('link', { name: 'South' }).click();
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Replace pump seal');
+    } else if (destination === 'new account') {
+      await button(page, 'Sign out').click();
+      await button(page, 'Sign in as Blair').click();
+      await expect(page.getByText('Blair / south / Work order 42')).toBeVisible();
     }
     await button(page, 'Edit order').click();
     await title(page).fill('Second draft');
     gate.release();
-    await held.finished();
+    expect(await held.json()).toMatchObject({ status: 403, code: 'forbidden' });
     if (destination === 'same visit') {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Access denied');
       await button(page, 'Check access').click();
@@ -289,7 +293,13 @@ for (const destination of ['same visit', 'new workspace']) {
       await button(page, 'Refresh').click();
       await expect(button(page, 'Refresh')).toBeEnabled();
       await expect(title(page)).toHaveValue('Second draft');
+      if (destination === 'new account')
+        expect(service.decisions.filter(d => d.path === `/api${south}`).at(-1)).toMatchObject({
+          principal: 'blair',
+          status: 200,
+        });
     }
+    expect(writes(service)).toHaveLength(1);
     expect(service.edits).toHaveLength(0);
   });
 }
