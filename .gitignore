@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .checks/
+.fixtures/
 coverage/
 playwright-report/
 test-results/

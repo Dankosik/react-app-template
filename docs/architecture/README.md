@@ -19,6 +19,12 @@ Browser standards and maintained libraries
 
 The document and application entry belong to the adopter. Import shared behavior explicitly. Keep product data, configuration and visuals out of the platform dependency graph. A product can also use any library directly.
 
+### Checking imports
+
+`pnpm check` runs the [platform import test](../../tests/platform/dependencies.test.ts) through Vitest. Local imports from `src/platform/` must stay there. Capabilities cannot import `src/platform/assembly/`. Both layers can use installed packages. When the test reports `source -> target`, move product wiring to `src/main.tsx` or `src/product/` and pass the needed value into the capability.
+
+The test uses TypeScript module resolution on JavaScript and TypeScript sources, including unused files, type imports, re-exports and literal `import()` calls. It checks relative paths and Vite root paths, including direct imports of styles and assets. It cannot follow computed imports, globs, CSS references or URLs constructed at runtime. Check emitted files and browser requests when replacing a product or removing a capability.
+
 ### Independent capabilities
 
 A capability owns one technical guarantee that would otherwise be easy to lose. For example, the JSON read path applies cancellation and a caller-supplied deadline through body consumption, checks HTTP status and returns the product decoder's output. The product chooses the URL, accepted shape and recovery policy. An authenticated OpenAPI operation can use its own transport.

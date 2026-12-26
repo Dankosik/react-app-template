@@ -1,0 +1,105 @@
+openapi: 3.1.0
+info:
+  title: Dispatch
+  description: Public synthetic work orders for loopback tests.
+  version: 1.0.0
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /
+security: []
+paths:
+  /api/workspaces/{workspace}/orders:
+    get:
+      operationId: listOrders
+      summary: List work orders in a workspace
+      parameters:
+        - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: Work orders in the selected workspace
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/workspaces/{workspace}/orders/{number}:
+    get:
+      operationId: getOrder
+      summary: Read a work order by its workspace and local number
+      parameters:
+        - $ref: '#/components/parameters/Workspace'
+        - name: number
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/OrderNumber'
+      responses:
+        '200':
+          description: Work order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  parameters:
+    Workspace:
+      name: workspace
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Workspace'
+  schemas:
+    Workspace:
+      type: string
+      pattern: '^[a-z]+$'
+    OrderNumber:
+      type: string
+      pattern: '^[1-9][0-9]*$'
+    Order:
+      type: object
+      required: [workspace, number, title, location]
+      properties:
+        workspace:
+          $ref: '#/components/schemas/Workspace'
+        number:
+          $ref: '#/components/schemas/OrderNumber'
+        title:
+          type: string
+          minLength: 1
+        location:
+          type: string
+          minLength: 1
+  responses:
+    NotFound:
+      description: Unknown workspace, order or operation
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [status, code, title]
+            properties:
+              status: { const: 404 }
+              code: { const: not_found }
+              title: { type: string }
+    Unavailable:
+      description: Temporary interruption
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [status, code, title]
+            properties:
+              status: { const: 503 }
+              code: { const: service_unavailable }
+              title: { type: string }

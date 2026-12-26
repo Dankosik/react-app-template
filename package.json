@@ -15,7 +15,10 @@
     "test": "vitest run",
     "check": "biome check --error-on-warnings && pnpm typecheck && pnpm test && pnpm build",
     "test:browser": "playwright test",
-    "test:container": "docker build -f deploy/Dockerfile -t react-app-template:check . && CONTAINER_TEST=1 playwright test"
+    "test:container": "docker build -f deploy/Dockerfile -t react-app-template:check . && CONTAINER_TEST=1 playwright test",
+    "check:fixture": "node scripts/check-fixture.mjs",
+    "check:fixtures": "pnpm check:fixture minimal && pnpm check:fixture dispatch",
+    "test:fixtures": "playwright test -c .fixtures/minimal && playwright test -c .fixtures/dispatch"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",

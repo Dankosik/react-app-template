@@ -11,7 +11,24 @@ Write down who opens which link, what they can change, who confirms success and 
 3. Define the first route with TanStack Router. Pass the application query client into the routing context. Decide which values belong in links. Validate those inputs and exercise direct entry, Back and reload.
 4. Define query options next to the feature that knows the data. A loader can start a read before rendering. Use the same options in the screen. Include every visibility boundary and data dependency in the key. Set freshness for this resource. The immutable sample catalog is an unusual case.
 5. Give the primary action a real result. Confirm success only after the chosen authority acknowledges it. Keep loading, failed load, empty result and failed refresh distinguishable. Make keyboard focus land somewhere useful when a successful change removes a row.
-6. Replace sample browser scenarios with product journeys. Keep generic platform and static delivery checks. Remove unused dependencies, downloadable data, artwork, font imports and browser storage keys. Inspect the built directory and network requests for leftovers.
+6. Replace `tests/browser/proofroom.spec.ts` with product journeys. Keep `tests/platform/` and `tests/browser/delivery.spec.ts`. Check the build and requests for leftover artwork, fonts or data. Remove the sample's storage code without clearing anyone's browser data.
+
+## Try the replacement before adopting it
+
+[Minimal](../fixtures/minimal/) supplies its own `index.html`, `src/main.tsx`, `src/product/` and `tests/`. Its browser tests inspect the emitted files and exercise `/session`. Press Tab, then Enter or Space to increment the counter. Reloading resets it. There is no backend or saved review state.
+
+After installing the [local tools and dependencies](development/contributing.md), run these commands from the repository root.
+
+```sh
+pnpm check:fixture minimal
+pnpm exec playwright test -c .fixtures/minimal
+```
+
+The [copy script](../scripts/check-fixture.mjs) recreates `.fixtures/minimal/` with the platform, shared checks and configuration. It runs TypeScript, Vitest and Vite using the root installation. Playwright serves that copy's `dist/` through Caddy. Root `dist/` stays intact. For a failure check, move `.fixtures/minimal/src/main.tsx` aside and run `pnpm exec vite build .fixtures/minimal`. Expect a missing entry error. Repeat the two commands above to restore the copy.
+
+To try another product, copy `fixtures/minimal/` to `fixtures/<name>/`, replace its four inputs and run the same commands with the new name. Add the commands to `check:fixtures` and `test:fixtures` in `package.json` for CI. Remove those entries and the corresponding source and generated directories to retire it.
+
+For a standalone product, put the chosen inputs at the repository root. Remove any unused fixtures, their scripts and their CI steps. A counter like Minimal can drop `@base-ui/react`, `@fontsource-variable/dm-sans` and `lucide-react` once the gallery is gone. If no styles use Tailwind, remove its Vite plugin from `vite.config.ts` and drop `@tailwindcss/vite` and `tailwindcss`. Keep Zod for the JSON reader tests. Update the lockfile with pnpm and rerun the checks.
 
 ## What to learn from the sample
 

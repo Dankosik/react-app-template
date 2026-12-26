@@ -11,12 +11,24 @@ actionlint
 lychee --offline --include-fragments README.md AGENTS.md docs
 pnpm install --frozen-lockfile
 pnpm check
+pnpm check:fixtures
 pnpm exec playwright install --with-deps chromium
+pnpm test:fixtures
 pnpm test:browser
 pnpm test:container
 ```
 
 On a machine with browser dependencies already installed, `pnpm exec playwright install chromium` is sufficient. Docker is needed for the final command. Browser checks use a loopback port and start their own server. Run the native and container stages sequentially. Both exercise the last build, so rebuild after source changes.
+
+## Run a single product
+
+| Product | Check and build | Test in Chromium | Static output |
+| --- | --- | --- | --- |
+| Proofroom | `pnpm check` | `pnpm test:browser` | `dist/` |
+| Minimal | `pnpm check:fixture minimal` | `pnpm exec playwright test -c .fixtures/minimal` | `.fixtures/minimal/dist/` |
+| Dispatch | `pnpm check:fixture dispatch` | `pnpm exec playwright test -c .fixtures/dispatch` | `.fixtures/dispatch/dist/` |
+
+Run commands from the repository root. The fixture commands rebuild disposable copies from [tracked inputs](../building-an-app.md) and share the root installation. Edit `fixtures/`, never `.fixtures/`. A failed run can be retried by rebuilding just that copy. The two plural commands run both fixture builds and both browser suites respectively. Keep the browser suites sequential because each starts Caddy on loopback port 4387. Only the [Dispatch tests](../service-contracts.md) start a work-order service. The container still receives just the default output and the reference Caddy configuration.
 
 ## Choose a check that can fail for the right reason
 

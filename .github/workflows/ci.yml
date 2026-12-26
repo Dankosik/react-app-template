@@ -22,9 +22,13 @@ jobs:
       - run: actionlint
       - run: lychee --offline --include-fragments README.md AGENTS.md docs
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - run: |-
+          pnpm check
+          pnpm check:fixtures
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:browser
+      - run: |-
+          pnpm test:fixtures
+          pnpm test:browser
         id: browser
       - name: Keep failed browser traces
         if: failure() && steps.browser.outcome == 'failure'

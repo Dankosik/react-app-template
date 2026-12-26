@@ -4,7 +4,7 @@
 
 The repository starts a static React application with typed navigation, a shared query client per mount, bounded JSON reads, runtime decoding and local delivery. Proofroom exercises filtering, switching layouts, reviewing a print, recovering from a storage failure and exporting decisions. The sample owns its assets and visual language.
 
-The sample's local persistence is a product choice. The template does not yet include a service client generated from a live contract, remote mutations, identity, a multi-tenant cache policy or real-time connections.
+The sample's local persistence is a product choice. [Minimal and Dispatch](development/contributing.md#run-a-single-product) exercise replacement builds and shared checks. Minimal has no backend. Dispatch exercises public reads against a disposable loopback service with an example OpenAPI description. The template does not yet include a generated client, remote mutations, identity, a multi-tenant cache policy or real-time connections.
 
 ## Planned work
 
