@@ -25,7 +25,15 @@ test('a public typed request needs no session or workspace', () =>
 // An independent HTTP peer can deliberately violate the service contract.
 const server = createServer();
 const path = { workspace: 'south', number: '42' };
-const south = { ...path, title: 'Replace pump seal', location: 'Station 12' };
+const windowRow = { id: 'first', start: '09:00', end: '10:00' };
+const south = {
+  ...path,
+  title: 'Replace pump seal',
+  location: 'Station 12',
+  version: 1,
+  priority: 'normal',
+  windows: [windowRow],
+};
 let baseUrl: string;
 beforeAll(async () => {
   server.listen(0, '127.0.0.1');
@@ -74,6 +82,11 @@ test.each([
   [200, json, JSON.stringify({ ...south, number: '43' }), 'unexpected'],
   [200, json, JSON.stringify({ ...south, workspace: 'north' }), 'unexpected'],
   [200, json, JSON.stringify({ ...south, location: null }), 'unexpected'],
+  [200, json, JSON.stringify({ ...south, version: 0 }), 'unexpected'],
+  [200, json, JSON.stringify({ ...south, priority: 'other' }), 'unexpected'],
+  [200, json, JSON.stringify({ ...south, windows: [windowRow, windowRow] }), 'unexpected'],
+  [200, json, JSON.stringify({ ...south, windows: [{ ...windowRow, start: '10:00' }] }), 'unexpected'],
+  [200, json, JSON.stringify({ ...south, windows: [{ ...windowRow, end: '25:00' }] }), 'unexpected'],
   [401, problem, fault(401, 'unauthenticated'), 'unauthenticated'],
   [403, problem, fault(403, 'forbidden'), 'forbidden'],
   [404, problem, fault(404, 'not_found'), 'not_found'],

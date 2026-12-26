@@ -9,9 +9,16 @@ if (!name || !/^[a-z][a-z0-9-]*$/.test(name)) {
 
 const cwd = `.fixtures/${name}`;
 rmSync(cwd, { force: true, recursive: true });
+const control = name === 'dispatch-readonly' || name === 'dispatch-edit';
+const product = control ? 'dispatch' : name;
 for (const path of ['index.html', 'src/main.tsx', 'src/product', 'tests']) {
-  cpSync(`fixtures/${name}/${path}`, `${cwd}/${path}`, { recursive: true });
+  cpSync(`fixtures/${product}/${path}`, `${cwd}/${path}`, {
+    recursive: true,
+    filter: source => !control || !source.endsWith('.spec.ts'),
+  });
 }
+// The controls supply their own action imports and browser journeys.
+if (control) cpSync(`fixtures/${name}`, cwd, { recursive: true });
 for (const path of [
   'src/platform',
   'tests/platform',

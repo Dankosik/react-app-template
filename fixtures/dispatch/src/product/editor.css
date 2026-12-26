@@ -1,0 +1,58 @@
+.order-editor,
+.order-editor .actions,
+.order-editor label {
+  margin-block: 0.75rem;
+}
+
+.order-editor form {
+  background: white;
+  padding: 1rem;
+  border-radius: 0.5rem;
+}
+
+.order-editor h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.order-editor fieldset {
+  min-width: 0;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.order-editor fieldset fieldset {
+  margin-block: 1.25rem;
+  border-top: 1px solid;
+}
+
+.order-editor .actions > div {
+  flex: 1 1 10rem;
+  min-width: 0;
+  align-self: flex-start;
+}
+
+.order-editor input,
+.order-editor select,
+.order-editor label {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+
+.order-editor input,
+.order-editor select {
+  padding: 0.5rem;
+  background: white;
+  color: inherit;
+  border: 1px solid;
+  border-radius: 0.375rem;
+}
+
+.order-editor [aria-invalid],
+.order-editor span,
+.order-editor [role="alert"] {
+  color: #962812;
+}

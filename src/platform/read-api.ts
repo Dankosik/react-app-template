@@ -15,6 +15,7 @@ export async function readApi<T>(
   options: {
     signal: AbortSignal;
     timeoutMs: number;
+    successStatus?: number;
     problem?: (status: number, body: unknown) => Error | undefined;
   },
 ): Promise<T> {
@@ -38,7 +39,12 @@ export async function readApi<T>(
     const problem = options.problem?.(response.status, error);
     if (problem) throw problem;
   }
-  if (response.status !== 200 || media !== 'application/json' || data === undefined) {
+  if (
+    !response.ok ||
+    response.status !== (options.successStatus ?? 200) ||
+    media !== 'application/json' ||
+    data === undefined
+  ) {
     throw new ApiReadError('unexpected');
   }
   try {

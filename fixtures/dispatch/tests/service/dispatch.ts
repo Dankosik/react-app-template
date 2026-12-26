@@ -1,23 +1,44 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, get, type ServerResponse } from 'node:http';
+import { json } from 'node:stream/consumers';
+import { z } from 'zod';
+import type { components } from '../../src/product/dispatch';
+import { editBody, validateEdit, visitBody, visitRecords } from './operations';
 
-const initialOrders = [
-  { workspace: 'north', number: '42', title: 'Check dock lights', location: 'Pier 6' },
-  { workspace: 'south', number: '42', title: 'Replace pump seal', location: 'Station 12' },
+type Order = components['schemas']['Order'];
+
+const initial = {
+  version: 1,
+  priority: 'normal' as const,
+  windows: [{ id: 'first', start: '09:00', end: '10:00' }],
+};
+const initialOrders: Order[] = [
+  { ...initial, workspace: 'north', number: '42', title: 'Check dock lights', location: 'Pier 6' },
+  { ...initial, workspace: 'south', number: '42', title: 'Replace pump seal', location: 'Station 12' },
 ];
 
-type Principal = 'alex' | 'blair';
+type Principal = components['schemas']['Principal'];
 type Reply = {
   path?: string;
-  fault?: 'invalid' | 'problem' | 'unauthenticated' | 'forbidden';
+  method?: 'GET' | 'POST' | 'PUT';
+  fault?:
+    | 'invalid'
+    | 'problem'
+    | 'unauthenticated'
+    | 'forbidden'
+    | 'dropBefore'
+    | 'dropAfter'
+    | 'unknownField';
   beforeRead?: Promise<void>;
+  beforeAccept?: Promise<void>;
   waitFor?: Promise<void>;
 };
 
-export type Dispatch = {
+export type Dispatch = ReturnType<typeof visitRecords>['controls'] & {
   origin: string;
   requests: string[];
+  edits: Order[];
   decisions: { path: string; principal: Principal | null; status: number }[];
   nextReply: (reply: Reply) => void;
   expire: () => void;
@@ -28,9 +49,14 @@ export type Dispatch = {
 const cookie = '__Host-dispatch=';
 const attributes = '; Secure; HttpOnly; SameSite=Strict; Path=/';
 const problems = {
+  400: { code: 'invalid_request', title: 'Invalid request' },
   401: { code: 'unauthenticated', title: 'Session required' },
   403: { code: 'forbidden', title: 'Access denied' },
   404: { code: 'not_found', title: 'Resource not found' },
+  409: { title: 'Cannot replay visit request' },
+  410: { code: 'expired', title: 'Replay expired' },
+  412: { code: 'stale_version', title: 'Order changed' },
+  422: { code: 'validation', title: 'Check the order details' },
   503: { code: 'service_unavailable', title: 'Service unavailable' },
 };
 
@@ -48,7 +74,7 @@ export async function signIn(origin: string, principal: Principal = 'alex') {
 async function respond(response: ServerResponse, body: unknown, status: number, waitFor?: Promise<void>) {
   const snapshot = JSON.stringify(body);
   response.writeHead(status, {
-    'Content-Type': status === 200 ? 'application/json' : 'application/problem+json',
+    'Content-Type': status < 400 ? 'application/json' : 'application/problem+json',
     'Cache-Control': 'no-store',
   });
   if (waitFor) {
@@ -58,12 +84,21 @@ async function respond(response: ServerResponse, body: unknown, status: number, 
   response.end(snapshot);
 }
 
+// Closing a reused socket before any response bytes can cause a transparent browser retry.
+// Simulate an interrupted JSON reply without delivering a usable result.
+function dropReply(response: ServerResponse, status: number) {
+  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  response.write(' ', () => response.destroy());
+}
+
 export async function withDispatch(run: (service: Dispatch) => Promise<void>, staticOrigin?: string) {
   const requests: string[] = [];
   const decisions: Dispatch['decisions'] = [];
   const replies: Reply[] = [];
   const sessions = new Map<string, Principal>();
   const orders = structuredClone(initialOrders);
+  const edits: Order[] = [];
+  const records = visitRecords();
   const revoked = new Set<string>();
   const server = createServer(async (request, response) => {
     const path = request.url?.split('?')[0] ?? '/';
@@ -80,23 +115,39 @@ export async function withDispatch(run: (service: Dispatch) => Promise<void>, st
     }
 
     requests.push(`${request.method} ${path}`);
-    const match = /^\/api\/workspaces\/([a-z]+)\/orders(?:\/([1-9][0-9]*))?$/.exec(path);
-    const index = replies.findIndex(reply => (reply.path ? reply.path === path : !!match));
+    const match = /^\/api\/workspaces\/([a-z]+)\/orders(?:\/([1-9][0-9]*)(\/visits(?:\/([^/]+))?)?)?$/.exec(
+      path,
+    );
+    const index = replies.findIndex(
+      reply =>
+        (!reply.method || reply.method === request.method) && (reply.path ? reply.path === path : !!match),
+    );
     const reply = index < 0 ? undefined : replies.splice(index, 1)[0];
+    const write = match && (request.method === 'POST' || request.method === 'PUT');
+    const payload =
+      write && request.headers['content-type']?.split(';')[0] === 'application/json'
+        ? await json(request).catch(() => undefined)
+        : undefined;
     if (reply?.beforeRead) await reply.beforeRead;
 
     const cookies = request.headers.cookie?.split(/;\s*/).filter(value => value.startsWith(cookie));
     const key = cookies?.length === 1 ? cookies[0] : undefined;
     const principal = key ? (sessions.get(key) ?? null) : null;
     const expected = request.headers['x-principal'];
-    function send(status: 200 | keyof typeof problems, body?: unknown) {
+    function send(status: 200 | 202 | keyof typeof problems, body?: object) {
       if (match) decisions.push({ path, principal, status });
+      if (reply?.fault === 'dropAfter') return dropReply(response, status);
       const result =
-        status === 200 ? (reply?.fault === 'invalid' ? {} : body) : { status, ...problems[status] };
+        status === 200 || status === 202
+          ? reply?.fault === 'invalid'
+            ? {}
+            : body
+          : { status, ...problems[status], ...body };
       return respond(response, result, status, reply?.waitFor);
     }
 
-    if (request.method === 'POST' && (path === '/auth/login' || path === '/auth/logout')) {
+    const sessionChange = request.method === 'POST' && (path === '/auth/login' || path === '/auth/logout');
+    if (sessionChange || write) {
       const site = request.headers['sec-fetch-site'];
       if (
         request.headers.origin !== origin ||
@@ -105,6 +156,8 @@ export async function withDispatch(run: (service: Dispatch) => Promise<void>, st
       ) {
         return send(403);
       }
+    }
+    if (sessionChange) {
       if (reply?.fault === 'problem') return send(503);
       if (path === '/auth/login') {
         if (expected !== 'alex' && expected !== 'blair') return send(403);
@@ -120,25 +173,83 @@ export async function withDispatch(run: (service: Dispatch) => Promise<void>, st
       response.writeHead(204, { 'Cache-Control': 'no-store' }).end();
       return;
     }
-    if (request.method !== 'GET') return send(404);
-    if (path === '/api/status') return send(200, { status: 'ok' });
-    if (path === '/auth/session') {
+    if (request.method === 'GET' && path === '/api/status') return send(200, { status: 'ok' });
+    if (request.method === 'GET' && path === '/auth/session') {
       if (reply?.fault === 'problem') return send(503);
       return principal ? send(200, { principal }) : send(401);
     }
     if (!match) return send(404);
-    if (!principal || expected !== principal || reply?.fault === 'unauthenticated') return send(401);
-    const [, workspace, number] = match;
+    if (!key || !principal || expected !== principal || reply?.fault === 'unauthenticated') return send(401);
+    const [, workspace, number, visitPath, receipt] = match;
     const rows = orders.filter(order => order.workspace === workspace);
     if (!rows.length) return send(404);
     if ((principal === 'blair' && workspace !== 'south') || reply?.fault === 'forbidden') return send(403);
     if (number && revoked.has(`${workspace}/${number}`)) return send(403);
-    const body = number
-      ? rows.find(order => order.number === number)
-      : rows.filter(order => !revoked.has(`${workspace}/${order.number}`));
-    if (!body) return send(404);
     if (reply?.fault === 'problem') return send(503);
-    return send(200, body);
+    if (!number) {
+      if (request.method !== 'GET') return send(404);
+      return send(
+        200,
+        rows.filter(order => !revoked.has(`${workspace}/${order.number}`)),
+      );
+    }
+    const order = rows.find(order => order.number === number);
+    if (!order) return send(404);
+    if (!visitPath) {
+      if (request.method === 'GET') {
+        response.setHeader('ETag', `"${order.version}"`);
+        return send(200, order);
+      }
+      if (request.method !== 'PUT') return send(404);
+      const version = request.headers['if-match'];
+      if (!version || !/^"[1-9][0-9]*"$/.test(version)) return send(400);
+      if (version !== `"${order.version}"`) return send(412);
+      const edit = editBody.safeParse(payload);
+      if (!edit.success) return send(400);
+      const issues = validateEdit(edit.data);
+      if (reply?.fault === 'unknownField') issues.push({ field: 'zone', message: 'Check the contact zone.' });
+      if (issues.length) return send(422, { issues });
+      if (reply?.fault === 'dropBefore') return dropReply(response, 200);
+      Object.assign(order, edit.data, { version: order.version + 1 });
+      edits.push(structuredClone(order));
+      return send(200, order);
+    }
+    if (receipt) {
+      if (request.method !== 'GET') return send(404);
+      const visit = records.controls.visits.find(
+        item =>
+          item.receipt === receipt &&
+          item.principal === principal &&
+          item.workspace === workspace &&
+          item.number === number,
+      );
+      if (!visit) return send(404);
+      if (visit.state === 'pending') response.setHeader('Retry-After', '1');
+      return send(200, { receipt, state: visit.state });
+    }
+    if (request.method !== 'POST') return send(404);
+    const id = z.uuid().safeParse(request.headers['idempotency-key']);
+    const visit = visitBody.safeParse(payload);
+    if (!id.success || !visit.success) return send(400);
+    const attempt = records.begin({
+      principal,
+      workspace: order.workspace,
+      number,
+      key: id.data,
+      note: visit.data.note,
+    });
+    if (attempt === 'expired') return send(410);
+    if (typeof attempt === 'string') return send(409, { code: attempt });
+    if (reply?.fault === 'dropBefore') return dropReply(response, 202);
+    if (attempt.receipt) return send(202, { receipt: attempt.receipt });
+    if (reply?.beforeAccept) {
+      attempt.inProgress = true;
+      await reply.beforeAccept;
+      attempt.inProgress = false;
+      if (sessions.get(key) !== principal) return send(401);
+      if (revoked.has(`${workspace}/${number}`)) return send(403);
+    }
+    return send(202, { receipt: records.accept(attempt) });
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -150,6 +261,8 @@ export async function withDispatch(run: (service: Dispatch) => Promise<void>, st
       origin,
       requests,
       decisions,
+      edits,
+      ...records.controls,
       nextReply: reply => replies.push(reply),
       expire: () => sessions.clear(),
       revoke: (workspace, number) => revoked.add(`${workspace}/${number}`),
@@ -157,6 +270,7 @@ export async function withDispatch(run: (service: Dispatch) => Promise<void>, st
         const order = orders.find(item => item.workspace === workspace && item.number === number);
         if (!order) throw new Error('Unknown order');
         order.title = title;
+        order.version++;
       },
     });
   } finally {
