@@ -12,12 +12,7 @@ function initialLanguage() {
   }
 }
 
-type Copy = {
-  locale: string;
-  t: (source: string) => string;
-  matches: (count: number) => string;
-  language: ReactNode;
-};
+type Copy = Omit<typeof english, 'language'> & { language: ReactNode };
 const Locale = createContext<Copy>(english);
 
 export function useLocale() {
@@ -73,9 +68,17 @@ function LanguageProvider({ children }: { children: ReactNode }) {
       {failed && <p role="alert">Couldn’t load German. Using English. Save your work before reloading.</p>}
     </div>
   );
-  const matches = (count: number) =>
-    catalog?.t('matching orders', { count, defaultValue: english.matches(count) }) ?? english.matches(count);
-  return <Locale value={{ t, locale, matches, language }}>{children}</Locale>;
+  const pagination: Copy['pagination'] = values => {
+    const defaultValue = english.pagination(values);
+    if (!catalog) return defaultValue;
+    return catalog.t(values.outOfRange ? 'Page unavailable' : 'Queue pagination', {
+      ...values,
+      total: values.count.toLocaleString(locale),
+      defaultValue,
+    });
+  };
+  const goToPage = (page: number) => catalog?.t('Go to page {{page}}', { page }) ?? english.goToPage(page);
+  return <Locale value={{ t, locale, pagination, goToPage, language }}>{children}</Locale>;
 }
 
 export const localeOptions = { Wrap: LanguageProvider };
