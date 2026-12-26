@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { trackReceipt } from '../platform/track-receipt';
 import { useLocale } from './locale';
 import { accessLoss, orderFailure } from './orders';

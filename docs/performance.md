@@ -44,7 +44,13 @@ Count files under each `dist/`. For cold browser figures sum `encodedBodySize` i
 
 Dispatch entry JS and CSS dropped from 570,165 to 518,285 bytes. First queue navigation added 53,571 bytes of JS and 1,567 bytes of CSS. Following the entire path cost 3,258 additional body bytes. The browser reported zero transfer for warm fingerprinted assets. The six service reads still transferred 130,922 body bytes. The new gateway forwards the document validator, saving the 527-byte HTML body on a 304.
 
-Keep the deferred route in the isolated Dispatch example for the smaller detail transfer and the release exercise. Proofroom and Minimal retain their existing entry paths. Measure the trade-off on the product's own network before adopting it. The Dispatch entry still exceeds Vite's 500 kB warning threshold.
+Keep the deferred route in the isolated Dispatch example for the smaller detail transfer and the release exercise. Proofroom and Minimal retain their existing entry paths. Measure the trade-off on the product's own network before adopting it.
+
+## Browser validation cost
+
+The queue measurements above predate the move to [Zod Mini](building-an-app.md#decode-browser-inputs). With the same dependencies as `4ef038d`, switching the client schemas reduced the full Dispatch entry from 516 kB to 458 kB of minified JavaScript. Vite's gzip estimate fell from 157 kB to 142 kB. Restoring just the classic Zod import in `session.ts` brought the entry back to 516 kB.
+
+Run `pnpm check:fixture dispatch` and inspect the entry sizes and module list after changing validators. The [build check](development/contributing.md#check-browser-validators) detects classic Zod in any chunk regardless of size.
 
 ## Keep the regression visible
 

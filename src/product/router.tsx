@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, createRouter, Link } from '@tanstack/react-router';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { collection, status } from './collection';
 import { Gallery } from './gallery';
 
@@ -24,8 +24,8 @@ const root = createRootRouteWithContext<{ client: QueryClient }>()({
 });
 
 const search = z.object({
-  status: status.optional().catch(undefined),
-  view: z.literal('list').optional().catch(undefined),
+  status: z.catch(z.optional(status), undefined),
+  view: z.catch(z.optional(z.literal('list')), undefined),
 });
 
 export const galleryRoute = createRoute({

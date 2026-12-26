@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { createIntent, type Outcome } from '../platform/intent';
 import { requestApi } from '../platform/request-api';
 import type { operations } from './dispatch';

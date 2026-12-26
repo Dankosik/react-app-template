@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { FormProblem } from '../platform/form-problems';
 import { requestApi } from '../platform/request-api';
 import type { components } from './dispatch';
@@ -32,7 +32,9 @@ export function validate(edit: Edit) {
 }
 
 const validation = z.object({
-  issues: z.array(z.object({ field: z.string(), row: z.string().optional(), message: z.string() })).min(1),
+  issues: z
+    .array(z.object({ field: z.string(), row: z.optional(z.string()), message: z.string() }))
+    .check(z.minLength(1)),
 });
 
 export class EditProblem extends Error {
@@ -75,6 +77,9 @@ export async function saveOrder(
   const original = cache.getQueryCache().find(detail);
   // Closing an editor keeps the scope. A session transition or navigation retires it.
   const authorized = () => original && cache.getQueryCache().find(detail) === original;
+  const confirmation = order(workspace, number).check(
+    z.refine(next => next.version === version + 1 && matches(next, body)),
+  );
   const saved = await requestApi(
     signal =>
       client.PUT('/api/workspaces/{workspace}/orders/{number}', {
@@ -90,7 +95,7 @@ export async function saveOrder(
         },
         body,
       }),
-    order(workspace, number).refine(next => next.version === version + 1 && matches(next, body)).parse,
+    confirmation.parse,
     {
       timeoutMs: 10000,
       problem: (status, data) => editProblem(status, data, body),

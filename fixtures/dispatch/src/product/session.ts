@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { requestWithSession } from '../platform/browser-session';
 
 const session = z.object({ principal: z.enum(['alex', 'blair']) });

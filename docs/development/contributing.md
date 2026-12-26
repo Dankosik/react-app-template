@@ -78,6 +78,12 @@ Playwright tracing is off by default. Keep session, draft, upload and receipt te
 
 Reserve `@trace-safe` for individual reviewed synthetic tests with no private input, such as the [delivery checks](../../tests/browser/delivery.spec.ts). Playwright matches this marker in tags and titles. Never put it on a suite. Traces exclude source files and test attachments. Run from the repository root so each invocation replaces the previous results. After a fixture, root or container browser failure, CI retains only `test-results/synthetic/*/trace.zip` for three days.
 
+## Check browser validators
+
+The [Vite plugin](../../vite.config.ts) checks the module IDs in every JavaScript chunk, including dynamic imports. If the build reports `includes classic Zod`, follow the named module back to the importing code or dependency. Use [Zod Mini](../building-an-app.md#decode-browser-inputs) in browser code. When upgrading Zod, verify the package layout against this check.
+
+To exercise the failure, run `pnpm check:fixture minimal` and append `void import('zod').then(z => z.string().parse('ok'));` to `.fixtures/minimal/src/main.tsx`. Run `pnpm exec vite build .fixtures/minimal` and expect the deferred chunk to fail the check. Run `pnpm check:fixture minimal` again to restore the disposable copy.
+
 ## Exercise a release change
 
 The full Dispatch fixture builds A and a disposable B under `.fixtures/dispatch/.checks/release-b/`. The plural fixture commands in CI include both the build and the browser exercise. Use the same commands locally or focus on a single journey after building.

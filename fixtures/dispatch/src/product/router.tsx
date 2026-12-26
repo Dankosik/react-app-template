@@ -8,7 +8,7 @@ import { localeOptions, useLocale } from './locale';
 import type { QueueProps } from './queue';
 import { queueScreen } from './queue-screen';
 import { queueRequest, queueSearch } from './queue-search';
-import { address, openVisit, retireOrders, type Target } from './reads';
+import { address, openVisit, retireOrders, type Target, workspaceParams } from './reads';
 import { login, logout, type Principal, sessionQuery } from './session';
 import { type OrderActions, WorkOrder } from './work-order';
 
@@ -83,7 +83,7 @@ const protectedArea = createRoute({
 const queue = createRoute({
   getParentRoute: () => protectedArea,
   path: '/workspaces/$workspace/orders',
-  params: { parse: raw => address.pick({ workspace: true }).parse(raw) },
+  params: { parse: raw => workspaceParams.parse(raw) },
   validateSearch: queueSearch,
   loaderDeps: ({ search }) => queueRequest(search),
   loader: ({ context, params, deps, cause }) => {
