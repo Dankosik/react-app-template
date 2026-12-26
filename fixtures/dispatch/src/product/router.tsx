@@ -84,7 +84,7 @@ const queue = createRoute({
   getParentRoute: () => protectedArea,
   path: '/workspaces/$workspace/orders',
   params: { parse: raw => address.pick({ workspace: true }).parse(raw) },
-  validateSearch: raw => queueSearch.parse(raw),
+  validateSearch: queueSearch,
   loaderDeps: ({ search }) => queueRequest(search),
   loader: ({ context, params, deps, cause }) => {
     openVisit(context.client, { ...params, query: deps }, cause === 'stay');

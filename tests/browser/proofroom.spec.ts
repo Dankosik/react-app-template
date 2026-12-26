@@ -64,7 +64,12 @@ test('reviewing a print updates the filter, persists on reload and exports the d
 });
 
 test('bad URL values, empty search and history have a way back', async ({ page }) => {
+  await page.goto('/?view=list&status=invalid');
+  await expect(page.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^All prints/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('listitem')).toHaveCount(8);
   await page.goto('/?view=invalid&status=invalid');
+  await expect(page.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('listitem')).toHaveCount(8);
   await page.getByRole('button', { name: /^Changes/ }).click();
   await expect(page.getByRole('listitem')).toHaveCount(1);
