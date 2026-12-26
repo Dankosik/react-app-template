@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { requestWithSession } from '../platform/browser-session';
 import { createIntent, type Outcome } from '../platform/intent';
 import { requestApi } from '../platform/request-api';

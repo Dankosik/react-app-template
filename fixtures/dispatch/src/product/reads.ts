@@ -1,12 +1,13 @@
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { listOrders, type OrderQuery, readOrder } from './orders';
 import { type Principal, sessionQuery } from './session';
 
 export const address = z.object({
-  workspace: z.string().regex(/^[a-z]+$/),
-  number: z.string().regex(/^[1-9][0-9]*$/),
+  workspace: z.string().check(z.regex(/^[a-z]+$/)),
+  number: z.string().check(z.regex(/^[1-9][0-9]*$/)),
 });
+export const workspaceParams = z.pick(address, { workspace: true });
 export type Address = z.infer<typeof address>;
 
 const orders = ['orders'] as const;

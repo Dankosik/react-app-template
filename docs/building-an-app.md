@@ -13,6 +13,25 @@ Write down who opens which link, what they can change, who confirms success and 
 5. Give the primary action a real result. Confirm success only after the chosen authority acknowledges it. Keep loading, failed load, empty result and failed refresh distinguishable. Make keyboard focus land somewhere useful when a successful change removes a row.
 6. Replace `tests/browser/proofroom.spec.ts` with product journeys. Keep `tests/platform/` and `tests/browser/delivery.spec.ts`. Check the build and requests for leftover artwork, fonts or data. Remove the sample's storage code without clearing anyone's browser data.
 
+## Decode browser inputs
+
+Use the `zod/mini` export of the installed `zod` package for client schemas. Keep validation next to the code that knows what a URL, stored draft or service response means.
+
+```ts
+import * as z from 'zod/mini';
+
+const page = z.int().check(z.positive());
+
+export function currentPage(input: unknown) {
+  const result = page.safeParse(input);
+  return result.success ? result.data : 1;
+}
+```
+
+Choose recovery per input. [Dispatch search](../fixtures/dispatch/src/product/queue-search.ts) can drop an invalid filter. The [order reader](../fixtures/dispatch/src/product/orders.ts) rejects a reply for the wrong workspace. Use the parsed value and show product copy on failure. Mini's thrown errors do not pass an `instanceof` check against classic Zod's `ZodError`.
+
+Tests and local services can still import `zod`. Keep those imports out of browser dependencies, including shared schemas and lazy screens. The [build check](development/contributing.md#check-browser-validators) also accepts products that ship no validator.
+
 ## Try the replacement before adopting it
 
 [Minimal](../fixtures/minimal/) supplies its own `index.html`, `src/main.tsx`, `src/product/` and `tests/`. Its browser tests inspect the emitted files and exercise `/session`. Press Tab, then Enter or Space to increment the counter. Reloading resets it. There is no backend or saved review state.

@@ -1,6 +1,6 @@
 import { type QueryKey, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { subscribe } from '../platform/event-stream';
 import { useLocale } from './locale';
 import { orderQueries, queueQuery, type Target } from './reads';
@@ -19,11 +19,8 @@ const notices = {
   retrying: 'Orders may be out of date. Reconnecting…',
   stopped: 'Order updates stopped. Orders may be out of date.',
 };
-const sequence = z
-  .string()
-  .regex(/^[1-9]\d*$/)
-  .transform(Number)
-  .pipe(z.int());
+const sequenceNumber = z.pipe(z.string().check(z.regex(/^[1-9]\d*$/)), z.transform(Number));
+const sequence = z.pipe(sequenceNumber, z.int());
 
 export function OrderStream({ principal, params, onDisconnect }: Props) {
   const { t } = useLocale();

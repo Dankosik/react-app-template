@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { requestWithSession } from '../platform/browser-session';
 import { useUpload } from '../platform/upload';
 import { useLocale } from './locale';
@@ -36,7 +36,7 @@ export function Upload({ order: { workspace, number }, principal, onLoss }: Orde
             workspace: z.literal(workspace),
             number: z.literal(number),
             pending: z.boolean(),
-            items: z.array(z.object({ id: z.uuid(), size: z.int().positive() })),
+            items: z.array(z.object({ id: z.uuid(), size: z.int().check(z.positive()) })),
           })
           .parse(body);
       }),
