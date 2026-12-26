@@ -79,11 +79,14 @@ Rooms keeps a key in memory for up to five minutes from submission. Leaving the 
 
 ## Move to a standalone product
 
-Replace the root document, entry and product directory with the chosen inputs. Delete the Proofroom browser spec and copy the product tests alongside the platform and delivery checks. Run `pnpm verify` at the root. This also works while you retain the reference fixtures.
+Start from tracked source. For Rooms, replace `index.html`, `src/main.tsx` and the entire `src/product/` with their counterparts in [fixtures/rooms](../fixtures/rooms/). Delete `tests/browser/proofroom.spec.ts` and merge the product's `tests/` into the root tests. Keep the shared platform and delivery checks. Run `pnpm verify` at the root. This also works while you retain the reference fixtures.
 
-Remove unused fixtures, their scripts and their CI steps. When retiring all examples, also remove the fixture copy script. Replace the sample walkthroughs and their source links in this guide, the service guide and contributing instructions with the product's own paths. Check `lychee --offline --include-fragments README.md AGENTS.md docs` after deleting the originals.
+To retire the entire example matrix, check what the new product still uses.
 
-A counter like Minimal can drop `@base-ui/react`, `@fontsource-variable/dm-sans` and `lucide-react` once the gallery is gone. If no styles use Tailwind, remove its Vite plugin from `vite.config.ts` and drop `@tailwindcss/vite` and `tailwindcss`. Keep Zod for the JSON reader tests. Update the lockfile with pnpm and rerun the checks.
+1. Remove `fixtures/`, `scripts/check-fixture.mjs`, the fixture and Dispatch package scripts and their [CI steps](../.github/workflows/ci.yml). Remove the `steps.fixtures.outcome` condition from the trace upload. Keep the root and container failure conditions, `scripts/typecheck.mjs` and `scripts/test-container.sh`. Drop fixture patterns from Biome while keeping the browser rule on `src/**`.
+2. Remove unused [integrations](#choose-dispatch-integrations) with their helpers, tests and dependencies. Only Proofroom and Minimal call `tests/platform/static-build.ts`. Rooms uses its own build assertions and still needs the shared loopback server. If using Knip, review the browser entry, tests, scripts and configuration files before acting on its suggestions. Keep Caddy in `.tool-versions` even if Knip reports an unlisted binary.
+3. Rooms and Minimal can drop `@base-ui/react`, `@fontsource-variable/dm-sans` and `lucide-react` once the gallery is gone. If no styles use Tailwind, remove the plugin from `vite.config.ts`, drop `@tailwindcss/vite` and `tailwindcss` and delete their group in [Renovate](../renovate.json). Keep Zod for the JSON reader tests. Update the lockfile with pnpm. After removing the generator, rerun `pnpm peers check` and retire its mismatch warning in CI and the dependency guides.
+4. Replace sample guides and links, including those in `README.md`, `AGENTS.md` and the delivery guide. Run `actionlint` and `lychee --offline --include-fragments README.md AGENTS.md docs`. From a clean `pnpm install --frozen-lockfile`, run `TYPECHECK_FULL=1 pnpm verify`, then `pnpm test:container` against the same build.
 
 ## What to learn from the sample
 
