@@ -9,6 +9,11 @@ const traceSafe = /(?:^|\s)@trace-safe(?:\s|$)/;
 // Failure prompts can include a page snapshot even when tracing is off.
 process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 
+// Route termination through Playwright's SIGINT teardown for its detached web server.
+if (!process.env.TEST_WORKER_INDEX) {
+  process.once('SIGTERM', () => process.kill(process.pid, 'SIGINT'));
+}
+
 export default defineConfig({
   testDir: './tests/browser',
   forbidOnly: !!process.env.CI,
