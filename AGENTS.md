@@ -2,6 +2,8 @@
 
 This repository gives a developer or coding agent a working starting point for an interactive product. A product owns its copy. Keep repository materials in English and report outcomes in the user's language.
 
+**Think like a maintainer.** You are responsible for the code you write and the decisions you make. Exercise independent engineering judgment. Make choices as if you will be the one maintaining, debugging, and evolving this project for years to come.
+
 ## Choose a path
 
 * **Building a product** — read [Building an app](docs/building-an-app.md). Establish the user's action, the authority for its result and the recovery path. Replace Proofroom, including the sample's styling, data and tests. The product brief owns the design.
